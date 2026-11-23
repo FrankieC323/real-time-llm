@@ -1,0 +1,61 @@
+# ChatGPT → Codex context handoff
+
+Updated 2026-11-23. This is a hand-written, versioned transfer of the essential project discussions, **not** a synchronization or transcript merge. ChatGPT and Codex chat histories remain separate.
+
+## Research objective
+This project was assigned in research with Professor Alex Doboli at Stony Brook University. The user wants **faster, reliable LLM-related numerical computing on embedded hardware**, with a particular focus on matrices:
+- multiplication, addition, trace, inverse, transpose and related operations;
+- design for limited memory and compute, CUDA and alternate algorithms;
+- optimize speed and memory while preserving numerical or downstream model accuracy;
+- research fresh hypotheses, implement competing approaches, tune, benchmark, reject failures and repeat.
+
+The motivating starting figure from the conversation: a Qwen 3B / CUDA / LLM-driven implementation was said to take **approximately six hours** for an 8000 x 8000 multiplication. Target **under 30 seconds**. This is a *user-reported context figure*, not a verified benchmark. The end-to-end execution path and what the LLM is actually doing were not demonstrated. The first technical milestone is a controlled decomposition of what costs six hours: reasoning/orchestration, parsing/generation, matrix arithmetic, memory and I/O. Do not claim that dense 8000x8000 GPU matmul itself inherently takes six hours.
+
+The target device was originally called NVIDIA Jetson Nano; planning subsequently mentioned an Orin Nano 8GB Super. **Do not conflate the two.** Verify model and power mode before final hardware experiments. Desktop host discussed: Windows with RTX 3060.
+
+## Research ideas to explore, not conclusions
+1. Mathematical baselines: exact GEMM with established CUDA/BLAS kernels, tiled kernels, precision selection, memory locality. First compare like for like.
+2. Operation-aware or structure-aware representations: block/sparse/low-rank methods and compression where the workload permits it.
+3. HDC-inspired representations: assess whether they preserve the algebra and accuracy needed for actual matrix/LLM operations; compare with precise baselines.
+4. Adaptive approximation / mixed precision: quantify tradeoffs on numerical error and end-to-end task accuracy.
+5. Resource-aware scheduling and memory transfers on a constrained device.
+
+These are *hypotheses*; require falsifiable criteria, accepted numerical tolerances and representative workloads. An approximate method must not silently replace an exact operation.
+
+## Autonomous laboratory requirements from the discussion
+- A director/orchestrator coordinating specialized research, implementation, optimization, validation, benchmarking, and reporting roles.
+- Continuously operate **when the user's local Windows desktop is awake and running**; no cloud-hosting costs by default.
+- Generate a report after *each task*, and a consolidated daily report with hypotheses/results, code changes, latency/accuracy/memory/energy against baselines, blockers and next steps.
+- Continue without human involvement for bounded reversible work; ask only about consequential ambiguity, material change of research direction, spending, external access, irreversible/dangerous actions and scientifically unresolved requirements.
+- Local-first Ollama for zero per-token API charge, with explicit opt-in for any paid model. Electricity still costs money; local GPU use must not bias benchmark results.
+- Isolation: separate branches/worktrees, controlled runtime privileges, secrets management, timeouts, leases/retries, telemetry, test gates; no unfettered execution of LLM-generated commands.
+- The ChatGPT daily report automation previously existed but reports were limited without a live task/benchmark feed. **Do not infer any automatic connection between locally stored results and ChatGPT.** Prefer GitHub artifacts and issue/PR summaries as the durable bridge.
+
+## Current repository state (snapshot; re-check)
+Repository: `FrankieC323/real-time-llm` (private)
+- Default `main` currently has initial README only.
+- Working branch `feature/research-harness-v1`, draft PR: https://github.com/FrankieC323/real-time-llm/pull/1
+- Autonomous loop tracking issue: https://github.com/FrankieC323/real-time-llm/issues/2
+- Python code under `src/research_lab/`, basic tests under `tests/`.
+- Local Windows install in `docs/WINDOWS_LOCAL_SETUP.md`.
+- Local research proposal and second-pass reviewer (Ollama), simple persistent queue, CPU/optional CUDA microbenchmark, daily/task reporting scripts.
+- Verified GitHub Actions CI passed on recent feature-branch push. **No measured Jetson/LLM accuracy or energy results are documented.**
+- **Not yet built:** independent code-writing and experiment-design loop, reliable recovery/retries, full telemetry, isolated agent execution, event-driven notifications, and live Windows/Jetson deployment.
+
+## Suggested engineering sequence
+**Phase 0 — Audit:** inspect code and CI; reproduce unit tests; verify local Python/Ollama and hardware specs; identify exact matrix/LLM workload and baseline data format.
+**Phase 1 — Durable worker:** queue leases, watchdog/timeout, concurrency control, crash recovery, run budgets, resource monitoring and structured task artifacts.
+**Phase 2 — Isolated implementation agent:** worktree-only code edits with subprocess sandbox, tests and draft PR workflow; explicit permissions for destructive/privileged work.
+**Phase 3 — Experimental pipeline:** reproducible kernel vs full-LLM workloads; accuracy criteria, telemetry, results DB, fair baseline comparison, device-specific validation.
+**Phase 4 — Evidence-driven director:** ranked hypothesis backlog and no-repeat policy; propose/implement/test/review/replan cycle with independent validation.
+**Phase 5 — Reporting:** task-completion GitHub summaries and daily report linking commits, data artifacts and unresolved choices; optionally automate delivery from repository.
+
+All phases are proposals, not completed work. The user wants engineering to proceed without unnecessary approvals once bounded safety gates are in place.
+
+## Working split between chat contexts
+- **ChatGPT / Real Time LLM project:** research direction, literature analysis, scientific tradeoffs, review of reported results.
+- **Codex using this repo:** code changes, local testing, controlled benchmark runs, PRs and experiment artifacts.
+- **GitHub:** durable context, branches, PRs, issues, measured results and decisions connecting the two.
+
+## First Codex task request
+Read `AGENTS.md`, this file, `docs/ROADMAP.md`, `docs/WINDOWS_LOCAL_SETUP.md`, GitHub PR #1 and issue #2. Audit the current implementation. Then **plan and implement a bounded local worker reliability upgrade** (task leases/crash recovery, timeouts, logging, explicit concurrency and GPU exclusion policy), with tests and an isolated PR branch. Do not add cloud hosting or paid API dependencies, do not enable unrestricted model-generated command execution, and do not claim 24/7 deployment until validated on the user's actual Windows machine. Report exact tests and any remaining limitations.
