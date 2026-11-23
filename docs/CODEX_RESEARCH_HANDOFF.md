@@ -69,3 +69,12 @@ Read `AGENTS.md`, this file, `docs/ROADMAP.md`, `docs/WINDOWS_LOCAL_SETUP.md`, G
 - Verification: `python -m unittest discover -s tests -v` passed all 13 tests on Python 3.12.7.
 - Local end-to-end validation: a CPU 128x128 float32 benchmark completed through the queue and subprocess worker. The measured median was approximately 0.000337 seconds with relative float64 reference error approximately 1.943e-7.
 - This is only a standalone CPU kernel microbenchmark. CUDA, Ollama coexistence, Windows scheduling, Jetson, memory and energy remain unvalidated.
+
+## PR review corrections (2026-11-23)
+
+- Added claim-specific lease tokens and lease-owner checks for finish, retry and heartbeat renewal.
+- Added stale-worker tests with two workers reclaiming the same job.
+- Added atomic active-deduplication migration and a partial unique SQLite index.
+- Added concurrent enqueue tests and cross-process GPU resource locking.
+- Added Windows `taskkill /T /F` cleanup and POSIX process-group cleanup for timed-out subprocesses.
+- Full suite result after corrections: 19 tests passed.

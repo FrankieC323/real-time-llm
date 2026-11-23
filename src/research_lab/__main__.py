@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+import threading
 import uuid
 from .store import Store
 from .benchmark import benchmark
@@ -29,20 +30,51 @@ def execute_task(task):
     raise ValueError("Unsupported task type")
 
 
+def terminate_process_tree(process):
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+            return
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    else:
+        try:
+            os.killpg(process.pid, 9)
+            return
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+    process.kill()
+
+
 def execute_bounded(task, timeout_seconds):
     payload = json.dumps(task)
+    popen_kwargs = {
+        "stdin": subprocess.PIPE,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "cwd": str(Path.cwd()),
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    else:
+        popen_kwargs["start_new_session"] = True
     process = subprocess.Popen(
         [sys.executable, "-m", "research_lab", "_execute_task"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        cwd=str(Path.cwd()),
+        **popen_kwargs,
     )
     try:
         stdout, stderr = process.communicate(payload, timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
-        process.terminate()
+        terminate_process_tree(process)
         try:
             stdout, stderr = process.communicate(timeout=5)
         except subprocess.TimeoutExpired:
@@ -61,13 +93,46 @@ def process(store, artifacts, worker_id=None, lease_seconds=300):
     task = store.claim(worker_id=worker_id, lease_seconds=lease_seconds)
     if task is None:
         return False
+    stop_heartbeat = threading.Event()
+
+    def heartbeat():
+        interval = max(1, lease_seconds // 3)
+        while not stop_heartbeat.wait(interval):
+            try:
+                store.renew(
+                    task["id"],
+                    task["lease_owner"],
+                    task["lease_token"],
+                    lease_seconds=lease_seconds,
+                )
+            except ValueError:
+                return
+
+    heartbeat_thread = threading.Thread(target=heartbeat, daemon=True)
+    heartbeat_thread.start()
     try:
         timeout_seconds = task.get("timeout_seconds") or 300
         result = execute_bounded(task, timeout_seconds)
-        store.finish(task["id"], result=result)
+        store.finish(
+            task["id"],
+            task["lease_owner"],
+            task["lease_token"],
+            result=result,
+        )
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
-        store.retry(task["id"], error)
+        try:
+            store.retry(
+                task["id"],
+                task["lease_owner"],
+                task["lease_token"],
+                error,
+            )
+        except ValueError as stale_error:
+            error = f"{error}; {stale_error}"
+    finally:
+        stop_heartbeat.set()
+        heartbeat_thread.join(timeout=1)
     task = next(j for j in store.all() if j["id"] == task["id"])
     write(artifacts / "tasks" / f"task-{task['id']}.md", task_report(task))
     print(f"Task {task['id']}: {task['state']}")

@@ -5,6 +5,10 @@
 - Crash-recovery leases, bounded retries and deduplication in the SQLite queue.
 - Per-task subprocess execution timeout and single-concurrency worker policy.
 - Explicit GPU benchmark exclusion gate.
+- Lease tokens prevent stale workers from finishing or retrying reclaimed jobs.
+- Partial unique active-dedupe index plus atomic SQLite claim migration removes concurrent duplicate races.
+- Cross-process file lock serializes CUDA benchmarks; still verify Ollama/GPU activity externally.
+- Task subprocesses use process groups and Windows taskkill `/T /F` for descendant cleanup.
 - CPU matmul benchmark and optional CUDA path; float64 accuracy reference.
 - Task reports and UTC daily summaries.
 - Local Ollama hypothesis/review backend as default, with no paid API fallback.

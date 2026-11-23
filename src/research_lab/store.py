@@ -24,7 +24,7 @@ class Store:
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
                 state TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL,
                 started_at TEXT, finished_at TEXT, result TEXT, error TEXT,
-                lease_owner TEXT, lease_expires_at TEXT,
+                lease_owner TEXT, lease_expires_at TEXT, lease_token TEXT,
                 attempt_count INTEGER NOT NULL DEFAULT 0,
                 max_attempts INTEGER NOT NULL DEFAULT 1,
                 timeout_seconds INTEGER NOT NULL DEFAULT 300,
@@ -34,6 +34,7 @@ class Store:
             migrations = {
                 "lease_owner": "ALTER TABLE jobs ADD COLUMN lease_owner TEXT",
                 "lease_expires_at": "ALTER TABLE jobs ADD COLUMN lease_expires_at TEXT",
+                "lease_token": "ALTER TABLE jobs ADD COLUMN lease_token TEXT",
                 "attempt_count": "ALTER TABLE jobs ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0",
                 "max_attempts": "ALTER TABLE jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 1",
                 "timeout_seconds": "ALTER TABLE jobs ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT 300",
@@ -42,6 +43,32 @@ class Store:
             for name, sql in migrations.items():
                 if name not in columns:
                     conn.execute(sql)
+            duplicates = conn.execute("""
+                SELECT dedupe_key, COUNT(*) AS count
+                FROM jobs
+                WHERE state IN ('queued','running') AND dedupe_key IS NOT NULL
+                GROUP BY dedupe_key
+                HAVING COUNT(*) > 1
+            """).fetchall()
+            for duplicate in duplicates:
+                rows = conn.execute(
+                    """SELECT id FROM jobs
+                       WHERE dedupe_key=? AND state IN ('queued','running')
+                       ORDER BY id""",
+                    (duplicate["dedupe_key"],),
+                ).fetchall()
+                for row in rows[1:]:
+                    conn.execute(
+                        """UPDATE jobs SET state='failed',error=?,
+                           finished_at=?,lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL
+                           WHERE id=?""",
+                        ("Duplicate active job removed during dedupe migration", utc_now(), row["id"]),
+                    )
+            conn.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uq_jobs_active_dedupe
+                ON jobs(dedupe_key)
+                WHERE dedupe_key IS NOT NULL AND state IN ('queued','running')
+            """)
             conn.commit()
 
     def connect(self):
@@ -61,11 +88,13 @@ class Store:
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
             dedupe_key = hashlib.sha256(f"{kind}:{canonical}".encode("utf-8")).hexdigest()
         with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             existing = conn.execute(
                 "SELECT id FROM jobs WHERE dedupe_key=? AND state IN ('queued','running') LIMIT 1",
                 (dedupe_key,),
             ).fetchone()
             if existing:
+                conn.commit()
                 return existing["id"]
             cursor = conn.execute(
                 """INSERT INTO jobs(
@@ -90,12 +119,12 @@ class Store:
             for row in expired:
                 if row["attempt_count"] < row["max_attempts"]:
                     conn.execute(
-                        "UPDATE jobs SET state='queued',lease_owner=NULL,lease_expires_at=NULL,started_at=NULL WHERE id=?",
+                        "UPDATE jobs SET state='queued',lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL,started_at=NULL WHERE id=?",
                         (row["id"],),
                     )
                 else:
                     conn.execute(
-                        "UPDATE jobs SET state='failed',error=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL WHERE id=?",
+                        "UPDATE jobs SET state='failed',error=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL WHERE id=?",
                         ("Crash lease expired; maximum attempts reached", now, row["id"]),
                     )
             row = conn.execute(
@@ -105,44 +134,89 @@ class Store:
                 conn.commit()
                 return None
             expiry = datetime.now(timezone.utc) + timedelta(seconds=lease_seconds)
+            lease_token = uuid.uuid4().hex
             conn.execute(
-                "UPDATE jobs SET state='running',started_at=?,lease_owner=?,lease_expires_at=?,attempt_count=attempt_count+1 WHERE id=?",
-                (now, worker_id, expiry.isoformat(timespec="seconds"), row["id"]),
+                "UPDATE jobs SET state='running',started_at=?,lease_owner=?,lease_expires_at=?,lease_token=?,attempt_count=attempt_count+1 WHERE id=?",
+                (now, worker_id, expiry.isoformat(timespec="seconds"), lease_token, row["id"]),
             )
             conn.commit()
-            return {**dict(row), "payload": json.loads(row["payload"]), "state": "running"}
+            return {
+                **dict(row),
+                "payload": json.loads(row["payload"]),
+                "state": "running",
+                "lease_owner": worker_id,
+                "lease_token": lease_token,
+                "lease_expires_at": expiry.isoformat(timespec="seconds"),
+            }
 
-    def finish(self, task_id, result=None, error=None):
-        state = "failed" if error else "completed"
+    def renew(self, task_id, lease_owner, lease_token, lease_seconds=300):
+        if not 1 <= lease_seconds <= 600:
+            raise ValueError("lease_seconds must be 1-600")
+        now = datetime.now(timezone.utc)
+        expiry = now + timedelta(seconds=lease_seconds)
         with closing(self.connect()) as conn:
             cursor = conn.execute(
-                """UPDATE jobs SET state=?,result=?,error=?,finished_at=?,
-                   lease_owner=NULL,lease_expires_at=NULL
-                   WHERE id=? AND state='running'""",
-                (state, json.dumps(result) if result is not None else None, error, utc_now(), task_id),
+                """UPDATE jobs SET lease_expires_at=?
+                   WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
+                   AND lease_expires_at > ?""",
+                (
+                    expiry.isoformat(timespec="seconds"),
+                    task_id,
+                    lease_owner,
+                    lease_token,
+                    now.isoformat(timespec="seconds"),
+                ),
             )
             conn.commit()
             if cursor.rowcount != 1:
-                raise ValueError("Job not running")
+                raise ValueError("Lease is stale or expired")
+            return expiry.isoformat(timespec="seconds")
 
-    def retry(self, task_id, error):
+    def finish(self, task_id, lease_owner, lease_token, result=None, error=None):
+        state = "failed" if error else "completed"
         with closing(self.connect()) as conn:
+            now = datetime.now(timezone.utc)
+            cursor = conn.execute(
+                """UPDATE jobs SET state=?,result=?,error=?,finished_at=?,
+                   lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL
+                   WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
+                   AND lease_expires_at > ?""",
+                (
+                    state,
+                    json.dumps(result) if result is not None else None,
+                    error,
+                    now.isoformat(timespec="seconds"),
+                    task_id,
+                    lease_owner,
+                    lease_token,
+                    now.isoformat(timespec="seconds"),
+                ),
+            )
+            conn.commit()
+            if cursor.rowcount != 1:
+                raise ValueError("Lease is stale or expired")
+
+    def retry(self, task_id, lease_owner, lease_token, error):
+        with closing(self.connect()) as conn:
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             row = conn.execute(
-                "SELECT attempt_count,max_attempts FROM jobs WHERE id=? AND state='running'",
-                (task_id,),
+                """SELECT attempt_count,max_attempts FROM jobs
+                   WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
+                   AND lease_expires_at > ?""",
+                (task_id, lease_owner, lease_token, now),
             ).fetchone()
             if row is None:
-                raise ValueError("Job not running")
+                raise ValueError("Lease is stale or expired")
             if row["attempt_count"] < row["max_attempts"]:
                 conn.execute(
                     """UPDATE jobs SET state='queued',started_at=NULL,finished_at=NULL,
-                       lease_owner=NULL,lease_expires_at=NULL,error=? WHERE id=?""",
+                       lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL,error=? WHERE id=?""",
                     (error, task_id),
                 )
             else:
                 conn.execute(
                     """UPDATE jobs SET state='failed',finished_at=?,error=?,
-                       lease_owner=NULL,lease_expires_at=NULL WHERE id=?""",
+                       lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL WHERE id=?""",
                     (utc_now(), error, task_id),
                 )
             conn.commit()
