@@ -61,7 +61,10 @@ Keep `OLLAMA_HOST` bound to loopback, not a publicly exposed interface. Never pu
 
 ## Current limits
 
-- One queue worker; jobs must first be enqueued manually.
+- One queue worker (`--concurrency 1`); jobs must first be enqueued manually.
+- Tasks run in a bounded subprocess; default timeout is 300 seconds (CLI: `--timeout-seconds`).
+- Crashed tasks are recovered by lease; retries are bounded with `--max-attempts`.
+- CUDA benchmarks require `RESEARCH_GPU_EXCLUSIVE=1` and must not run while Ollama inference or another GPU workload is active.
 - A research job generates an **unverified proposal**, not implemented/tested code.
 - No API cost for local Ollama inference, but it consumes electricity and GPU memory.
 - No automatic coding, GitHub PR creation, self-generated tasks, machine-wake control, or Jetson telemetry.

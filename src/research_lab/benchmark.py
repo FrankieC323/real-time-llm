@@ -4,6 +4,7 @@ import math
 import platform
 import statistics
 import time
+import os
 import numpy as np
 
 def benchmark(size=128, repeat=3, device="cpu", seed=17, allow_large=False):
@@ -25,6 +26,11 @@ def benchmark(size=128, repeat=3, device="cpu", seed=17, allow_large=False):
             times.append(time.perf_counter() - start)
         hardware = platform.processor() or platform.machine()
     elif device == "cuda":
+        if os.environ.get("RESEARCH_GPU_EXCLUSIVE") != "1":
+            raise RuntimeError(
+                "CUDA benchmark blocked: set RESEARCH_GPU_EXCLUSIVE=1 only when "
+                "local-model inference and competing GPU work are stopped"
+            )
         try:
             import torch
         except ImportError as e:

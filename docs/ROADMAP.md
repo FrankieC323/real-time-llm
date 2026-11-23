@@ -2,6 +2,9 @@
 
 ## Implemented in current feature branch
 - SQLite task queue with atomic claim and recorded outcome.
+- Crash-recovery leases, bounded retries and deduplication in the SQLite queue.
+- Per-task subprocess execution timeout and single-concurrency worker policy.
+- Explicit GPU benchmark exclusion gate.
 - CPU matmul benchmark and optional CUDA path; float64 accuracy reference.
 - Task reports and UTC daily summaries.
 - Local Ollama hypothesis/review backend as default, with no paid API fallback.

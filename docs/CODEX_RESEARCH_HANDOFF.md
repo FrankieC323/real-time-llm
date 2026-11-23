@@ -59,3 +59,13 @@ All phases are proposals, not completed work. The user wants engineering to proc
 
 ## First Codex task request
 Read `AGENTS.md`, this file, `docs/ROADMAP.md`, `docs/WINDOWS_LOCAL_SETUP.md`, GitHub PR #1 and issue #2. Audit the current implementation. Then **plan and implement a bounded local worker reliability upgrade** (task leases/crash recovery, timeouts, logging, explicit concurrency and GPU exclusion policy), with tests and an isolated PR branch. Do not add cloud hosting or paid API dependencies, do not enable unrestricted model-generated command execution, and do not claim 24/7 deployment until validated on the user's actual Windows machine. Report exact tests and any remaining limitations.
+
+## Worker reliability milestone (2026-11-23)
+
+- Implemented in branch `feature/worker-reliability-v1`.
+- The SQLite queue now closes connections explicitly, supports atomic lease claims, expired-lease recovery, bounded retries, deduplication, and per-task timeout fields.
+- Task execution uses an isolated subprocess; default task timeout is 300 seconds and the worker enforces concurrency 1.
+- CUDA benchmarks are blocked unless `RESEARCH_GPU_EXCLUSIVE=1`, and the worker still does not execute model-generated shell commands or modify Git.
+- Verification: `python -m unittest discover -s tests -v` passed all 13 tests on Python 3.12.7.
+- Local end-to-end validation: a CPU 128x128 float32 benchmark completed through the queue and subprocess worker. The measured median was approximately 0.000337 seconds with relative float64 reference error approximately 1.943e-7.
+- This is only a standalone CPU kernel microbenchmark. CUDA, Ollama coexistence, Windows scheduling, Jetson, memory and energy remain unvalidated.

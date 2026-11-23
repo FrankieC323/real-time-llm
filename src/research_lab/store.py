@@ -1,24 +1,48 @@
-"""SQLite task queue; completed tasks are durable and claim is atomic."""
+"""SQLite task queue with atomic claims and crash-recovery leases."""
 from __future__ import annotations
+
+import hashlib
 import json
 import sqlite3
-from datetime import datetime, timezone
+import uuid
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
 
 class Store:
     def __init__(self, path=".research-lab/lab.sqlite3"):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connect() as conn:
+        with closing(self.connect()) as conn:
             conn.executescript("""
             CREATE TABLE IF NOT EXISTS jobs (
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, payload TEXT NOT NULL,
                 state TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL,
-                started_at TEXT, finished_at TEXT, result TEXT, error TEXT
+                started_at TEXT, finished_at TEXT, result TEXT, error TEXT,
+                lease_owner TEXT, lease_expires_at TEXT,
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                max_attempts INTEGER NOT NULL DEFAULT 1,
+                timeout_seconds INTEGER NOT NULL DEFAULT 300,
+                dedupe_key TEXT
             );""")
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+            migrations = {
+                "lease_owner": "ALTER TABLE jobs ADD COLUMN lease_owner TEXT",
+                "lease_expires_at": "ALTER TABLE jobs ADD COLUMN lease_expires_at TEXT",
+                "attempt_count": "ALTER TABLE jobs ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0",
+                "max_attempts": "ALTER TABLE jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 1",
+                "timeout_seconds": "ALTER TABLE jobs ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT 300",
+                "dedupe_key": "ALTER TABLE jobs ADD COLUMN dedupe_key TEXT",
+            }
+            for name, sql in migrations.items():
+                if name not in columns:
+                    conn.execute(sql)
+            conn.commit()
 
     def connect(self):
         conn = sqlite3.connect(self.path, timeout=30)
@@ -26,37 +50,105 @@ class Store:
         conn.execute("PRAGMA journal_mode=WAL")
         return conn
 
-    def enqueue(self, kind, payload):
+    def enqueue(self, kind, payload, *, max_attempts=1, timeout_seconds=300, dedupe_key=None):
         if kind not in ("benchmark", "research"):
             raise ValueError("Unsupported task type")
-        with self.connect() as conn:
+        if not 1 <= max_attempts <= 5:
+            raise ValueError("max_attempts must be 1-5")
+        if not 1 <= timeout_seconds <= 600:
+            raise ValueError("timeout_seconds must be 1-600")
+        if dedupe_key is None:
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+            dedupe_key = hashlib.sha256(f"{kind}:{canonical}".encode("utf-8")).hexdigest()
+        with closing(self.connect()) as conn:
+            existing = conn.execute(
+                "SELECT id FROM jobs WHERE dedupe_key=? AND state IN ('queued','running') LIMIT 1",
+                (dedupe_key,),
+            ).fetchone()
+            if existing:
+                return existing["id"]
             cursor = conn.execute(
-                "INSERT INTO jobs(kind,payload,state,created_at) VALUES(?,?,'queued',?)",
-                (kind, json.dumps(payload), utc_now())
+                """INSERT INTO jobs(
+                    kind,payload,state,created_at,max_attempts,timeout_seconds,dedupe_key
+                ) VALUES(?,?,'queued',?,?,?,?)""",
+                (kind, json.dumps(payload), utc_now(), max_attempts, timeout_seconds, dedupe_key),
             )
+            conn.commit()
             return cursor.lastrowid
 
-    def claim(self):
-        with self.connect() as conn:
+    def claim(self, worker_id=None, lease_seconds=300):
+        if not 1 <= lease_seconds <= 600:
+            raise ValueError("lease_seconds must be 1-600")
+        worker_id = worker_id or f"worker-{uuid.uuid4().hex}"
+        now = utc_now()
+        with closing(self.connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY id LIMIT 1").fetchone()
+            expired = conn.execute(
+                "SELECT * FROM jobs WHERE state='running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?",
+                (now,),
+            ).fetchall()
+            for row in expired:
+                if row["attempt_count"] < row["max_attempts"]:
+                    conn.execute(
+                        "UPDATE jobs SET state='queued',lease_owner=NULL,lease_expires_at=NULL,started_at=NULL WHERE id=?",
+                        (row["id"],),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE jobs SET state='failed',error=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL WHERE id=?",
+                        ("Crash lease expired; maximum attempts reached", now, row["id"]),
+                    )
+            row = conn.execute(
+                "SELECT * FROM jobs WHERE state='queued' ORDER BY id LIMIT 1"
+            ).fetchone()
             if row is None:
+                conn.commit()
                 return None
-            conn.execute("UPDATE jobs SET state='running',started_at=? WHERE id=?", (utc_now(), row["id"]))
+            expiry = datetime.now(timezone.utc) + timedelta(seconds=lease_seconds)
+            conn.execute(
+                "UPDATE jobs SET state='running',started_at=?,lease_owner=?,lease_expires_at=?,attempt_count=attempt_count+1 WHERE id=?",
+                (now, worker_id, expiry.isoformat(timespec="seconds"), row["id"]),
+            )
+            conn.commit()
             return {**dict(row), "payload": json.loads(row["payload"]), "state": "running"}
 
     def finish(self, task_id, result=None, error=None):
         state = "failed" if error else "completed"
-        with self.connect() as conn:
+        with closing(self.connect()) as conn:
             cursor = conn.execute(
-                "UPDATE jobs SET state=?,result=?,error=?,finished_at=? WHERE id=? AND state='running'",
-                (state, json.dumps(result) if result is not None else None, error, utc_now(), task_id)
+                """UPDATE jobs SET state=?,result=?,error=?,finished_at=?,
+                   lease_owner=NULL,lease_expires_at=NULL
+                   WHERE id=? AND state='running'""",
+                (state, json.dumps(result) if result is not None else None, error, utc_now(), task_id),
             )
+            conn.commit()
             if cursor.rowcount != 1:
                 raise ValueError("Job not running")
 
+    def retry(self, task_id, error):
+        with closing(self.connect()) as conn:
+            row = conn.execute(
+                "SELECT attempt_count,max_attempts FROM jobs WHERE id=? AND state='running'",
+                (task_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError("Job not running")
+            if row["attempt_count"] < row["max_attempts"]:
+                conn.execute(
+                    """UPDATE jobs SET state='queued',started_at=NULL,finished_at=NULL,
+                       lease_owner=NULL,lease_expires_at=NULL,error=? WHERE id=?""",
+                    (error, task_id),
+                )
+            else:
+                conn.execute(
+                    """UPDATE jobs SET state='failed',finished_at=?,error=?,
+                       lease_owner=NULL,lease_expires_at=NULL WHERE id=?""",
+                    (utc_now(), error, task_id),
+                )
+            conn.commit()
+
     def all(self):
-        with self.connect() as conn:
+        with closing(self.connect()) as conn:
             rows = conn.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
         output = []
         for row in rows:
