@@ -1,6 +1,11 @@
 # Windows local execution (no hosted GPU, local LLM by default)
 
-This is a **local queue worker and experiment-reporting foundation**, not a deployed self-directed coding agent. It does **not** automatically generate tasks, run shell commands from model output, commit changes, or claim that it has tested hypotheses. No cloud model is called unless you explicitly set `RESEARCH_LLM_BACKEND=openai` and configure the optional OpenAI package/API key.
+This is a **local queue worker and experiment-reporting foundation**, with an opt-in
+[bounded research director](DIRECTOR.md). The director generates and reviews
+structured experiment proposals, dispatches registered CPU measurements and
+evaluates recorded results. It does not execute model-generated code or commit
+changes. The director always uses local Ollama, regardless of the legacy research
+job's optional `RESEARCH_LLM_BACKEND=openai` setting. It is not deployed unattended.
 
 ## Prerequisites
 
@@ -61,7 +66,7 @@ Keep `OLLAMA_HOST` bound to loopback, not a publicly exposed interface. Never pu
 
 ## Current limits
 
-- One queue worker (`--concurrency 1`); jobs must first be enqueued manually.
+- One queue worker (`--concurrency 1`); jobs can be enqueued manually or by the opt-in director.
 - Tasks run in a bounded subprocess; default timeout is 300 seconds (CLI: `--timeout-seconds`).
 - Crashed tasks are recovered by lease; retries are bounded with `--max-attempts`.
 - CUDA benchmarks require `RESEARCH_GPU_EXCLUSIVE=1` and must not run while Ollama inference or another GPU workload is active.
@@ -70,6 +75,6 @@ Keep `OLLAMA_HOST` bound to loopback, not a publicly exposed interface. Never pu
 - Windows task cleanup uses `taskkill /T /F`, verifies exit, and falls back to direct process termination if cleanup fails or stalls.
 - A research job generates an **unverified proposal**, not implemented/tested code.
 - No API cost for local Ollama inference, but it consumes electricity and GPU memory.
-- No automatic coding, GitHub PR creation, self-generated tasks, machine-wake control, or Jetson telemetry.
-- Queue rows marked `running` after crashes require manual inspection; automatic lease recovery is a future milestone.
+- No automatic coding, GitHub PR creation, machine-wake control, or Jetson telemetry.
+- Queue rows marked `running` after crashes recover by lease within their attempt cap.
 - Jetson hardware benchmarks and LLM-level accuracy are not measured by the current microbenchmark.

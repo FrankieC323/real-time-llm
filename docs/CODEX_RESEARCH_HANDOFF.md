@@ -91,3 +91,51 @@ write-lock expiry regression tests. The corrected cleanup test checks tasklist's
 exit status and descendant death before pipe collection; all 24 tests passed in
 9.207s outside the restricted process sandbox, against this PR's isolated source.
 See `docs/tasks/2026-11-29-pr3-corrections.md`.
+
+## Autonomous director v1 (2026-11-29)
+
+Issue #4 is implemented on `feature/autonomous-director-v1`, stacked on draft
+PR #3 (`feature/worker-reliability-v1`). See `docs/DIRECTOR.md` for invocation,
+schema, controls and limits. The director is opt-in, not a scheduled service.
+
+- Local Ollama generates schema-constrained proposals; a separate fresh reviewer
+  conversation must explicitly approve them. Both can use the same model weights.
+- The existing worker runs only registered CPU float32 matmul/einsum experiments
+  at 128/512/1024 with paired baselines and float64 correctness reference.
+- SQLite persists immutable campaign budgets, baseline definitions, global
+  experiment identities, queue links, reviews, evaluations and transition history.
+  Queue reservation and state linking are one write transaction.
+- Recovery reuses durable jobs/results; failed/rejected identities cannot be
+  retried by rewording or reseeding. New implementations need new registry IDs.
+- Runtime/attempt/cycle/idle/no-progress limits, one-thread numerical subprocesses,
+  cooperating process locks and between-task pause/stop flags bound campaigns.
+  Workspace caps are conservative estimates, not hard RSS or thermal limits.
+- Ollama requests now share the GPU lock with cooperating CUDA benchmarks. The
+  director does not schedule CUDA, call paid APIs, execute generated code, edit
+  Git, merge PRs or install scheduled startup.
+- Reports contain raw samples, error, provenance, source hashes and explicit nulls
+  for unmeasured memory/energy/clocks/power/LLM accuracy. Observed extrema are not
+  confidence intervals; missing evidence is inconclusive.
+
+Live local qwen2.5:7b smoke on clean commit ddddcf2: reviewed 512x512 and 128x128
+einsum experiments were measured and evaluated; the first was inconclusive
+(0.931x median ratio, observed range overlapped the target), the second falsified
+the 5% speedup claim (0.711x). The campaign stopped at its two-cycle cap. Initial
+exploratory malformed proposals and review rejections were recorded safely.
+After an additional CI-discovered second-boundary bug, PR #3 correction 30494bb
+preserves full lease timestamp precision; a deterministic clock test prevents
+regression. The isolated worker suite passed 25 tests; the final combined local
+Windows suite passed 45 tests. The initial 44-test Ubuntu/Windows CI passed, and
+the final precision correction is separately validated in the task record. Draft PR #5:
+https://github.com/FrankieC323/real-time-llm/pull/5. Detailed validation and evidence are maintained in
+`docs/tasks/2026-11-29-director-v1.md`. This does not validate continuous desktop
+operation, Windows scheduling, CUDA/Jetson or end-to-end Qwen inference.
+
+## PR #5 methodology correction
+
+V1 einsum timings include optimize/path-selection overhead despite the archived
+"kernel only" label. Interpret those trials as API-call latency only. Definitions
+and raw v1 evidence are preserved. Active v2 uses new baseline/candidate IDs,
+three batches with three warmups/method, seeded/alternating order, and optionally
+an explicitly preplanned einsum path. New campaigns are required across protocol
+versions. See `docs/tasks/2026-11-29-pr5-methodology.md`; 47 Windows tests passed.

@@ -15,16 +15,18 @@
 - Optional opt-in OpenAI Agents SDK alternative.
 - Windows PowerShell worker restart script and scheduled logon/daily task setup.
 - Unit tests and GitHub CI.
+- Opt-in local research director: persistent hypotheses, independent review calls,
+  registered paired CPU experiments, evidence evaluation, budgets and restart recovery.
+  See [DIRECTOR.md](DIRECTOR.md). No unrestricted code execution.
 
 ## Not yet implemented
 - Actual deployment on the user's Windows desktop and Jetson.
-- Agent-created experiment jobs, code-writing or autonomous merging.
-- Isolated Git worktrees, sandboxed coding agents, API spend quotas, per-task OS-level timeouts.
-- Lease-based crash recovery, retry policy and job deduplication.
+- Code-writing agents or autonomous merging.
+- Sandboxed coding agents, OS-enforced memory/thermal limits and paid API spend quotas.
 - GitHub event ingestion, automatic per-task notifications, and remote synchronization of local report artifacts.
 - Jetson 8GB hardware instrumentation: memory, temperature, power and energy.
 - True end-to-end Qwen accuracy and latency evaluation.
-- Research memory graph and automatic evidence-based hypothesis selection.
+- Research memory graph, broader experiment registry and statistically powered replication.
 - Windows Task Scheduler scripts have not yet been exercised on a Windows system.
 
 ## Protocol

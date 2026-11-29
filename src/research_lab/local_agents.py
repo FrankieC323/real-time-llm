@@ -8,6 +8,7 @@ import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from .resources import exclusive_resource
 
 _LOCAL_ENDPOINT = "http://127.0.0.1:11434/api/chat"
 _DEFAULT_MODEL = "qwen2.5-coder:7b"
@@ -26,7 +27,7 @@ _REVIEW_INSTRUCTIONS = (
 )
 
 
-def chat(system: str, user: str, *, timeout: int = 240) -> str:
+def chat(system: str, user: str, *, timeout: int = 240, response_schema=None) -> str:
     """Return one bounded Ollama response; fail closed if local server is absent."""
     model = os.environ.get("OLLAMA_MODEL", _DEFAULT_MODEL).strip()
     if not model:
@@ -43,6 +44,8 @@ def chat(system: str, user: str, *, timeout: int = 240) -> str:
         "keep_alive": 0,
         "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 1400},
     }
+    if response_schema is not None:
+        payload["format"] = response_schema
     request = Request(
         _LOCAL_ENDPOINT,
         data=json.dumps(payload).encode("utf-8"),
@@ -50,8 +53,9 @@ def chat(system: str, user: str, *, timeout: int = 240) -> str:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=timeout) as response:
-            body = json.load(response)
+        with exclusive_resource("gpu"):
+            with urlopen(request, timeout=timeout) as response:
+                body = json.load(response)
     except (HTTPError, URLError, TimeoutError, OSError) as exc:
         raise RuntimeError(
             "Local Ollama unavailable or request failed; verify Ollama is running "

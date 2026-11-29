@@ -1,0 +1,690 @@
+{
+  "campaign": {
+    "id": "clean-commit-smoke",
+    "config": "{\"max_hypotheses\":2,\"max_idle_seconds\":180,\"memory_mb\":256,\"no_progress_limit\":3,\"runtime_seconds\":900}",
+    "state": "stopped",
+    "created_at": "2026-11-29T22:51:02.935033+00:00",
+    "deadline": "2026-11-29T23:06:02.935033+00:00",
+    "last_progress": "2026-11-29T22:51:40+00:00",
+    "cycles": 2,
+    "reserved_seconds": 720,
+    "no_progress": 2,
+    "plan_job_id": null,
+    "reason": "maximum hypothesis cycles reached"
+  },
+  "hypotheses": [
+    {
+      "id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "campaign": "clean-commit-smoke",
+      "proposal": "{\"baseline\":\"numpy-matmul-f32-v1\",\"candidate\":\"numpy-einsum-f32-v1\",\"dependencies\":[],\"falsification_criterion\":\"Speedup below 1.05 or error above 1e-05.\",\"hypothesis\":\"Optimized einsum is at least 5% faster for 512x512 matmul.\",\"min_speedup\":1.05,\"operation\":\"matmul\",\"priority\":55,\"question\":\"Does optimized einsum improve CPU dense matmul latency for 512x512 matrices?\",\"relative_error_tolerance\":1e-05,\"repeats\":5,\"seed\":42,\"size\":512,\"source\":\"local Ollama\",\"timeout_seconds\":60,\"uncertainty\":\"Untested; BLAS dispatch and timing noise may dominate.\"}",
+      "state": "inconclusive",
+      "priority": 55,
+      "created_at": "2026-11-29T22:51:12+00:00",
+      "updated_at": "2026-11-29T22:51:20+00:00",
+      "review_job_id": 2,
+      "experiment_job_id": 3,
+      "review": "{\"approved\":true,\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"],\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) on the same dataset. The criteria for falsification are clear, and the protocol accounts for potential confounders like BLAS dispatch and timing noise.\"}",
+      "evaluation": "{\"reason\":\"Observed timing range overlaps the target\",\"relative_errors\":{\"baseline\":2.8618081308759054e-07,\"candidate\":2.8593082299862467e-07},\"speedup\":0.9306238554244047,\"speedup_observed_range\":[0.8350190250035119,1.0834708035387561],\"uncertainty\":\"Observed extrema only, not a statistical confidence interval\",\"verdict\":\"inconclusive\"}",
+      "error": null
+    },
+    {
+      "id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "campaign": "clean-commit-smoke",
+      "proposal": "{\"baseline\":\"numpy-matmul-f32-v1\",\"candidate\":\"numpy-einsum-f32-v1\",\"dependencies\":[],\"falsification_criterion\":\"Speedup below 1.05 or error above 1e-05.\",\"hypothesis\":\"Optimized einsum is at least 5% faster for 128x128 matrix multiplication.\",\"min_speedup\":1.05,\"operation\":\"matmul\",\"priority\":55,\"question\":\"Does optimized einsum improve CPU dense matmul performance for a 128x128 matrix size?\",\"relative_error_tolerance\":1e-05,\"repeats\":5,\"seed\":42,\"size\":128,\"source\":\"local Ollama\",\"timeout_seconds\":60,\"uncertainty\":\"Untested; BLAS dispatch and timing noise may dominate.\"}",
+      "state": "completed",
+      "priority": 55,
+      "created_at": "2026-11-29T22:51:32+00:00",
+      "updated_at": "2026-11-29T22:51:40+00:00",
+      "review_job_id": 5,
+      "experiment_job_id": 6,
+      "review": "{\"approved\":true,\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"],\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) for the same matrix size. The falsification criterion and numerical tolerance are appropriate. The experiment is feasible with the given resources and the confounders are acknowledged.\"}",
+      "evaluation": "{\"reason\":\"Observed range falls below speedup target\",\"relative_errors\":{\"baseline\":1.945130320703632e-07,\"candidate\":1.9412954752482387e-07},\"speedup\":0.7106921865318737,\"speedup_observed_range\":[0.5389221055977649,0.7800333093345914],\"uncertainty\":\"Observed extrema only, not a statistical confidence interval\",\"verdict\":\"falsified\"}",
+      "error": null
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": null,
+      "at": "2026-11-29T22:51:02+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":1,\"kind\":\"director_plan\"}"
+    },
+    {
+      "id": 2,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:12+00:00",
+      "state": "proposed",
+      "detail": "{\"plan_job_id\":1}"
+    },
+    {
+      "id": 3,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:13+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":2,\"kind\":\"director_review\"}"
+    },
+    {
+      "id": 4,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:20+00:00",
+      "state": "reviewed",
+      "detail": "{\"error\":null,\"evaluation\":null,\"review\":{\"approved\":true,\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"],\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) on the same dataset. The criteria for falsification are clear, and the protocol accounts for potential confounders like BLAS dispatch and timing noise.\"}}"
+    },
+    {
+      "id": 5,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:20+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":3,\"kind\":\"experiment\"}"
+    },
+    {
+      "id": 6,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:20+00:00",
+      "state": "running",
+      "detail": "{\"error\":null,\"evaluation\":null,\"review\":null}"
+    },
+    {
+      "id": 7,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+      "at": "2026-11-29T22:51:20+00:00",
+      "state": "inconclusive",
+      "detail": "{\"error\":null,\"evaluation\":{\"reason\":\"Observed timing range overlaps the target\",\"relative_errors\":{\"baseline\":2.8618081308759054e-07,\"candidate\":2.8593082299862467e-07},\"speedup\":0.9306238554244047,\"speedup_observed_range\":[0.8350190250035119,1.0834708035387561],\"uncertainty\":\"Observed extrema only, not a statistical confidence interval\",\"verdict\":\"inconclusive\"},\"review\":null}"
+    },
+    {
+      "id": 8,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": null,
+      "at": "2026-11-29T22:51:20+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":4,\"kind\":\"director_plan\"}"
+    },
+    {
+      "id": 9,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:32+00:00",
+      "state": "proposed",
+      "detail": "{\"plan_job_id\":4}"
+    },
+    {
+      "id": 10,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:32+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":5,\"kind\":\"director_review\"}"
+    },
+    {
+      "id": 11,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:39+00:00",
+      "state": "reviewed",
+      "detail": "{\"error\":null,\"evaluation\":null,\"review\":{\"approved\":true,\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"],\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) for the same matrix size. The falsification criterion and numerical tolerance are appropriate. The experiment is feasible with the given resources and the confounders are acknowledged.\"}}"
+    },
+    {
+      "id": 12,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:39+00:00",
+      "state": "queued",
+      "detail": "{\"job_id\":6,\"kind\":\"experiment\"}"
+    },
+    {
+      "id": 13,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:39+00:00",
+      "state": "running",
+      "detail": "{\"error\":null,\"evaluation\":null,\"review\":null}"
+    },
+    {
+      "id": 14,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": "2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429",
+      "at": "2026-11-29T22:51:40+00:00",
+      "state": "completed",
+      "detail": "{\"error\":null,\"evaluation\":{\"reason\":\"Observed range falls below speedup target\",\"relative_errors\":{\"baseline\":1.945130320703632e-07,\"candidate\":1.9412954752482387e-07},\"speedup\":0.7106921865318737,\"speedup_observed_range\":[0.5389221055977649,0.7800333093345914],\"uncertainty\":\"Observed extrema only, not a statistical confidence interval\",\"verdict\":\"falsified\"},\"review\":null}"
+    },
+    {
+      "id": 15,
+      "campaign": "clean-commit-smoke",
+      "hypothesis_id": null,
+      "at": "2026-11-29T22:51:40+00:00",
+      "state": "stopped",
+      "detail": "\"maximum hypothesis cycles reached\""
+    }
+  ],
+  "jobs": [
+    {
+      "id": 6,
+      "kind": "experiment",
+      "payload": {
+        "proposal": {
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "dependencies": [],
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "hypothesis": "Optimized einsum is at least 5% faster for 128x128 matrix multiplication.",
+          "min_speedup": 1.05,
+          "operation": "matmul",
+          "priority": 55,
+          "question": "Does optimized einsum improve CPU dense matmul performance for a 128x128 matrix size?",
+          "relative_error_tolerance": 1e-05,
+          "repeats": 5,
+          "seed": 42,
+          "size": 128,
+          "source": "local Ollama",
+          "timeout_seconds": 60,
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate."
+        },
+        "memory_mb": 256
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:39+00:00",
+      "started_at": "2026-11-29T22:51:39+00:00",
+      "finished_at": "2026-11-29T22:51:40+00:00",
+      "result": {
+        "baseline_id": "numpy-matmul-f32-v1",
+        "candidate_id": "numpy-einsum-f32-v1",
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded",
+          "size": 128,
+          "seed": 42,
+          "repeats": 5
+        },
+        "provenance": {
+          "commit_sha": "ddddcf27bfb6abd2a981a676ff2b37dc05323934",
+          "working_tree_dirty": false,
+          "git_error": null,
+          "hardware": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+          "source_sha256": "3ca4092ccdd0e2e171173b98e8e33a8f41cdbb8dbdf5fc7e4673568c33b90020",
+          "os": "Windows-11-10.0.26200-SP0",
+          "python": "3.12.7",
+          "numpy": "2.5.5",
+          "driver": null,
+          "cuda_runtime": null,
+          "power_mode": null,
+          "clocks": null,
+          "peak_memory_mb": null,
+          "energy_joules": null,
+          "model_accuracy": null,
+          "blas": "{'Compilers': {'c': {'name': 'msvc', 'linker': 'link', 'version': '19.44.35230', 'commands': 'cl'}, 'cython': {'name': 'cython', 'linker': 'cython', 'version': '3.3.1', 'commands': 'cython'}, 'c++': {'name': 'msvc', 'linker': 'link', 'version': '19.44.35230', 'commands': 'cl'}}, 'Machine Information': {'host': {'cpu': 'x86_64', 'family': 'x86_64', 'endian': 'little', 'system': 'windows'}, 'build': {'cpu': 'x86_64', 'family': 'x86_64', 'endian': 'little', 'system': 'windows'}}, 'Build Dependencies': {'blas': {'name': 'scipy-openblas', 'found': True, 'version': '0.3.34.237.2', 'detection method': 'pkgconfig', 'include directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/include', 'lib directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/lib', 'openblas configuration': 'OpenBLAS 0.3.34.237.2  USE64BITINT DYNAMIC_ARCH NO_AFFINITY SkylakeX MAX_THREADS=24', 'pc file directory': 'D:/a/numpy-release/numpy-release/.openblas'}, 'lapack': {'name': 'scipy-openblas', 'found': True, 'version': '0.3.34.237.2', 'detection method': 'pkgconfig', 'include directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/include', 'lib directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/lib', 'openblas configuration': 'OpenBLAS 0.3.34.237.2  USE64BITINT DYNAMIC_ARCH NO_AFFINITY SkylakeX MAX_THREADS=24', 'pc file directory': 'D:/a/numpy-release/numpy-release/.openblas'}}, 'Python Information': {'path': 'C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\build-env-sczvyqrc\\\\Scripts\\\\python.exe', 'version': '3.12'}, 'SIMD Extensions': {'baseline': ['X86_V2'], 'found': ['X86_V3']}}"
+        },
+        "timings_seconds": {
+          "baseline": [
+            4.539999645203352e-05,
+            4.610000178217888e-05,
+            4.509999416768551e-05,
+            4.5199994929134846e-05,
+            4.499999340623617e-05
+          ],
+          "candidate": [
+            8.349999552592635e-05,
+            7.360003655776381e-05,
+            6.359996041283011e-05,
+            6.049999501556158e-05,
+            5.9100042562931776e-05
+          ]
+        },
+        "relative_errors": {
+          "baseline": 1.945130320703632e-07,
+          "candidate": 1.9412954752482387e-07
+        },
+        "estimated_workspace_mb": 65.5,
+        "latency_seconds": {
+          "baseline": {
+            "median": 4.5199994929134846e-05,
+            "min": 4.499999340623617e-05,
+            "max": 4.610000178217888e-05,
+            "p95": 4.610000178217888e-05
+          },
+          "candidate": {
+            "median": 6.359996041283011e-05,
+            "min": 5.9100042562931776e-05,
+            "max": 8.349999552592635e-05,
+            "p95": 8.349999552592635e-05
+          }
+        },
+        "notes": "CPU kernel microbenchmark; transfers, LLM inference and energy are unmeasured."
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 2,
+      "timeout_seconds": 60,
+      "dedupe_key": "director:clean-commit-smoke:2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429:experiment"
+    },
+    {
+      "id": 5,
+      "kind": "director_review",
+      "payload": {
+        "proposal": {
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "dependencies": [],
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "hypothesis": "Optimized einsum is at least 5% faster for 128x128 matrix multiplication.",
+          "min_speedup": 1.05,
+          "operation": "matmul",
+          "priority": 55,
+          "question": "Does optimized einsum improve CPU dense matmul performance for a 128x128 matrix size?",
+          "relative_error_tolerance": 1e-05,
+          "repeats": 5,
+          "seed": 42,
+          "size": 128,
+          "source": "local Ollama",
+          "timeout_seconds": 60,
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate."
+        },
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded"
+        },
+        "memory_mb": 256
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:32+00:00",
+      "started_at": "2026-11-29T22:51:32+00:00",
+      "finished_at": "2026-11-29T22:51:39+00:00",
+      "result": {
+        "raw": "{\"approved\":true,\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) for the same matrix size. The falsification criterion and numerical tolerance are appropriate. The experiment is feasible with the given resources and the confounders are acknowledged.\",\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"]}",
+        "parsed": {
+          "approved": true,
+          "reason": "The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) for the same matrix size. The falsification criterion and numerical tolerance are appropriate. The experiment is feasible with the given resources and the confounders are acknowledged.",
+          "confounders": [
+            "BLAS dispatch and timing noise may dominate the results."
+          ]
+        },
+        "model": "qwen2.5:7b"
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 1,
+      "timeout_seconds": 120,
+      "dedupe_key": "director:clean-commit-smoke:2699564529a729d9098abd445daa52d5b4b93b069ae65b226234aa0a53db2429:director_review"
+    },
+    {
+      "id": 4,
+      "kind": "director_plan",
+      "payload": {
+        "example": {
+          "question": "Does optimized einsum improve CPU dense matmul latency?",
+          "hypothesis": "Optimized einsum is at least 5% faster at the selected size.",
+          "operation": "matmul",
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "size": 128,
+          "seed": 17,
+          "repeats": 5,
+          "relative_error_tolerance": 1e-05,
+          "min_speedup": 1.05,
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-5.",
+          "priority": 50,
+          "source": "local Ollama",
+          "dependencies": [],
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate.",
+          "timeout_seconds": 60
+        },
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded"
+        },
+        "history": [
+          {
+            "id": "16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048",
+            "proposal": {
+              "baseline": "numpy-matmul-f32-v1",
+              "candidate": "numpy-einsum-f32-v1",
+              "size": 512
+            },
+            "state": "inconclusive",
+            "evaluation": {
+              "reason": "Observed timing range overlaps the target",
+              "relative_errors": {
+                "baseline": 2.8618081308759054e-07,
+                "candidate": 2.8593082299862467e-07
+              },
+              "speedup": 0.9306238554244047,
+              "speedup_observed_range": [
+                0.8350190250035119,
+                1.0834708035387561
+              ],
+              "uncertainty": "Observed extrema only, not a statistical confidence interval",
+              "verdict": "inconclusive"
+            },
+            "error": ""
+          }
+        ],
+        "budget": {
+          "max_hypotheses": 2,
+          "runtime_seconds": 900,
+          "max_idle_seconds": 180,
+          "no_progress_limit": 3,
+          "memory_mb": 256
+        }
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:20+00:00",
+      "started_at": "2026-11-29T22:51:20+00:00",
+      "finished_at": "2026-11-29T22:51:32+00:00",
+      "result": {
+        "raw": "{\n  \"question\": \"Does optimized einsum improve CPU dense matmul performance for a 128x128 matrix size?\",\n  \"hypothesis\": \"Optimized einsum is at least 5% faster for 128x128 matrix multiplication.\",\n  \"operation\": \"matmul\",\n  \"baseline\": \"numpy-matmul-f32-v1\",\n  \"candidate\": \"numpy-einsum-f32-v1\",\n  \"size\": 128,\n  \"seed\": 42,\n  \"repeats\": 5,\n  \"relative_error_tolerance\": 1e-05,\n  \"min_speedup\": 1.05,\n  \"falsification_criterion\": \"Speedup below 1.05 or error above 1e-05.\",\n  \"priority\": 55,\n  \"source\": \"local Ollama\",\n  \"dependencies\": [],\n  \"uncertainty\": \"Untested; BLAS dispatch and timing noise may dominate.\",\n  \"timeout_seconds\": 60\n}",
+        "parsed": {
+          "question": "Does optimized einsum improve CPU dense matmul performance for a 128x128 matrix size?",
+          "hypothesis": "Optimized einsum is at least 5% faster for 128x128 matrix multiplication.",
+          "operation": "matmul",
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "size": 128,
+          "seed": 42,
+          "repeats": 5,
+          "relative_error_tolerance": 1e-05,
+          "min_speedup": 1.05,
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "priority": 55,
+          "source": "local Ollama",
+          "dependencies": [],
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate.",
+          "timeout_seconds": 60
+        },
+        "model": "qwen2.5:7b"
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 1,
+      "timeout_seconds": 120,
+      "dedupe_key": "director:clean-commit-smoke:1:director_plan"
+    },
+    {
+      "id": 3,
+      "kind": "experiment",
+      "payload": {
+        "proposal": {
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "dependencies": [],
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "hypothesis": "Optimized einsum is at least 5% faster for 512x512 matmul.",
+          "min_speedup": 1.05,
+          "operation": "matmul",
+          "priority": 55,
+          "question": "Does optimized einsum improve CPU dense matmul latency for 512x512 matrices?",
+          "relative_error_tolerance": 1e-05,
+          "repeats": 5,
+          "seed": 42,
+          "size": 512,
+          "source": "local Ollama",
+          "timeout_seconds": 60,
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate."
+        },
+        "memory_mb": 256
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:20+00:00",
+      "started_at": "2026-11-29T22:51:20+00:00",
+      "finished_at": "2026-11-29T22:51:20+00:00",
+      "result": {
+        "baseline_id": "numpy-matmul-f32-v1",
+        "candidate_id": "numpy-einsum-f32-v1",
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded",
+          "size": 512,
+          "seed": 42,
+          "repeats": 5
+        },
+        "provenance": {
+          "commit_sha": "ddddcf27bfb6abd2a981a676ff2b37dc05323934",
+          "working_tree_dirty": false,
+          "git_error": null,
+          "hardware": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+          "source_sha256": "3ca4092ccdd0e2e171173b98e8e33a8f41cdbb8dbdf5fc7e4673568c33b90020",
+          "os": "Windows-11-10.0.26200-SP0",
+          "python": "3.12.7",
+          "numpy": "2.5.5",
+          "driver": null,
+          "cuda_runtime": null,
+          "power_mode": null,
+          "clocks": null,
+          "peak_memory_mb": null,
+          "energy_joules": null,
+          "model_accuracy": null,
+          "blas": "{'Compilers': {'c': {'name': 'msvc', 'linker': 'link', 'version': '19.44.35230', 'commands': 'cl'}, 'cython': {'name': 'cython', 'linker': 'cython', 'version': '3.3.1', 'commands': 'cython'}, 'c++': {'name': 'msvc', 'linker': 'link', 'version': '19.44.35230', 'commands': 'cl'}}, 'Machine Information': {'host': {'cpu': 'x86_64', 'family': 'x86_64', 'endian': 'little', 'system': 'windows'}, 'build': {'cpu': 'x86_64', 'family': 'x86_64', 'endian': 'little', 'system': 'windows'}}, 'Build Dependencies': {'blas': {'name': 'scipy-openblas', 'found': True, 'version': '0.3.34.237.2', 'detection method': 'pkgconfig', 'include directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/include', 'lib directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/lib', 'openblas configuration': 'OpenBLAS 0.3.34.237.2  USE64BITINT DYNAMIC_ARCH NO_AFFINITY SkylakeX MAX_THREADS=24', 'pc file directory': 'D:/a/numpy-release/numpy-release/.openblas'}, 'lapack': {'name': 'scipy-openblas', 'found': True, 'version': '0.3.34.237.2', 'detection method': 'pkgconfig', 'include directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/include', 'lib directory': 'C:/Users/runneradmin/AppData/Local/Temp/cibw-run-4tkbs59h/cp312-win_amd64/build/venv/Lib/site-packages/scipy_openblas64/lib', 'openblas configuration': 'OpenBLAS 0.3.34.237.2  USE64BITINT DYNAMIC_ARCH NO_AFFINITY SkylakeX MAX_THREADS=24', 'pc file directory': 'D:/a/numpy-release/numpy-release/.openblas'}}, 'Python Information': {'path': 'C:\\\\Users\\\\runneradmin\\\\AppData\\\\Local\\\\Temp\\\\build-env-sczvyqrc\\\\Scripts\\\\python.exe', 'version': '3.12'}, 'SIMD Extensions': {'baseline': ['X86_V2'], 'found': ['X86_V3']}}"
+        },
+        "timings_seconds": {
+          "baseline": [
+            0.0023282000329345465,
+            0.0026053000474348664,
+            0.002413799986243248,
+            0.0026934000197798014,
+            0.0025164999533444643
+          ],
+          "candidate": [
+            0.002485899953171611,
+            0.0026517999940551817,
+            0.0027040999848395586,
+            0.002744199999142438,
+            0.002788199984934181
+          ]
+        },
+        "relative_errors": {
+          "baseline": 2.8618081308759054e-07,
+          "candidate": 2.8593082299862467e-07
+        },
+        "estimated_workspace_mb": 88.0,
+        "latency_seconds": {
+          "baseline": {
+            "median": 0.0025164999533444643,
+            "min": 0.0023282000329345465,
+            "max": 0.0026934000197798014,
+            "p95": 0.0026934000197798014
+          },
+          "candidate": {
+            "median": 0.0027040999848395586,
+            "min": 0.002485899953171611,
+            "max": 0.002788199984934181,
+            "p95": 0.002788199984934181
+          }
+        },
+        "notes": "CPU kernel microbenchmark; transfers, LLM inference and energy are unmeasured."
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 2,
+      "timeout_seconds": 60,
+      "dedupe_key": "director:clean-commit-smoke:16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048:experiment"
+    },
+    {
+      "id": 2,
+      "kind": "director_review",
+      "payload": {
+        "proposal": {
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "dependencies": [],
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "hypothesis": "Optimized einsum is at least 5% faster for 512x512 matmul.",
+          "min_speedup": 1.05,
+          "operation": "matmul",
+          "priority": 55,
+          "question": "Does optimized einsum improve CPU dense matmul latency for 512x512 matrices?",
+          "relative_error_tolerance": 1e-05,
+          "repeats": 5,
+          "seed": 42,
+          "size": 512,
+          "source": "local Ollama",
+          "timeout_seconds": 60,
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate."
+        },
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded"
+        },
+        "memory_mb": 256
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:13+00:00",
+      "started_at": "2026-11-29T22:51:13+00:00",
+      "finished_at": "2026-11-29T22:51:20+00:00",
+      "result": {
+        "raw": "{\"approved\":true,\"reason\":\"The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) on the same dataset. The criteria for falsification are clear, and the protocol accounts for potential confounders like BLAS dispatch and timing noise.\",\"confounders\":[\"BLAS dispatch and timing noise may dominate the results.\"]}",
+        "parsed": {
+          "approved": true,
+          "reason": "The protocol tests the hypothesis by comparing the speed of two numpy operations (matmul vs einsum) on the same dataset. The criteria for falsification are clear, and the protocol accounts for potential confounders like BLAS dispatch and timing noise.",
+          "confounders": [
+            "BLAS dispatch and timing noise may dominate the results."
+          ]
+        },
+        "model": "qwen2.5:7b"
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 1,
+      "timeout_seconds": 120,
+      "dedupe_key": "director:clean-commit-smoke:16d7df616e58d432c06ff7032dbb42173579a2d902ec270b83e6cf51b6577048:director_review"
+    },
+    {
+      "id": 1,
+      "kind": "director_plan",
+      "payload": {
+        "example": {
+          "question": "Does optimized einsum improve CPU dense matmul latency?",
+          "hypothesis": "Optimized einsum is at least 5% faster at the selected size.",
+          "operation": "matmul",
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "size": 128,
+          "seed": 17,
+          "repeats": 5,
+          "relative_error_tolerance": 1e-05,
+          "min_speedup": 1.05,
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-5.",
+          "priority": 50,
+          "source": "local Ollama",
+          "dependencies": [],
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate.",
+          "timeout_seconds": 60
+        },
+        "protocol": {
+          "version": 1,
+          "operation": "matmul",
+          "device": "cpu",
+          "dtype": "float32",
+          "distribution": "numpy.default_rng.standard_normal",
+          "reference": "float64 matmul",
+          "warmups": 1,
+          "ordering": "alternating baseline/candidate",
+          "cpu_threads": 1,
+          "timing": "kernel only; allocation included; reference and warmup excluded"
+        },
+        "history": [],
+        "budget": {
+          "max_hypotheses": 2,
+          "runtime_seconds": 900,
+          "max_idle_seconds": 180,
+          "no_progress_limit": 3,
+          "memory_mb": 256
+        }
+      },
+      "state": "completed",
+      "created_at": "2026-11-29T22:51:02+00:00",
+      "started_at": "2026-11-29T22:51:02+00:00",
+      "finished_at": "2026-11-29T22:51:12+00:00",
+      "result": {
+        "raw": "{\"question\":\"Does optimized einsum improve CPU dense matmul latency for 512x512 matrices?\",\"hypothesis\":\"Optimized einsum is at least 5% faster for 512x512 matmul.\",\"operation\":\"matmul\",\"baseline\":\"numpy-matmul-f32-v1\",\"candidate\":\"numpy-einsum-f32-v1\",\"size\":512,\"seed\":42,\"repeats\":5,\"relative_error_tolerance\":1e-05,\"min_speedup\":1.05,\"falsification_criterion\":\"Speedup below 1.05 or error above 1e-05.\",\"priority\":55,\"source\":\"local Ollama\",\"dependencies\":[],\"uncertainty\":\"Untested; BLAS dispatch and timing noise may dominate.\",\"timeout_seconds\":60}",
+        "parsed": {
+          "question": "Does optimized einsum improve CPU dense matmul latency for 512x512 matrices?",
+          "hypothesis": "Optimized einsum is at least 5% faster for 512x512 matmul.",
+          "operation": "matmul",
+          "baseline": "numpy-matmul-f32-v1",
+          "candidate": "numpy-einsum-f32-v1",
+          "size": 512,
+          "seed": 42,
+          "repeats": 5,
+          "relative_error_tolerance": 1e-05,
+          "min_speedup": 1.05,
+          "falsification_criterion": "Speedup below 1.05 or error above 1e-05.",
+          "priority": 55,
+          "source": "local Ollama",
+          "dependencies": [],
+          "uncertainty": "Untested; BLAS dispatch and timing noise may dominate.",
+          "timeout_seconds": 60
+        },
+        "model": "qwen2.5:7b"
+      },
+      "error": null,
+      "lease_owner": null,
+      "lease_expires_at": null,
+      "lease_token": null,
+      "attempt_count": 1,
+      "max_attempts": 1,
+      "timeout_seconds": 120,
+      "dedupe_key": "director:clean-commit-smoke:0:director_plan"
+    }
+  ]
+}
