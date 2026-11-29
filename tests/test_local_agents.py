@@ -31,6 +31,13 @@ class LocalAgentsTests(unittest.TestCase):
         self.assertEqual(payload["keep_alive"], 0)
         self.assertFalse(payload["stream"])
 
+    @patch("research_lab.local_agents.urlopen")
+    def test_structured_local_output_schema(self, urlopen):
+        urlopen.return_value = FakeResponse('{}')
+        schema = {"type": "object", "additionalProperties": False}
+        chat("system", "user", response_schema=schema)
+        self.assertEqual(json.loads(urlopen.call_args.args[0].data)["format"], schema)
+
     @patch("research_lab.local_agents.chat", side_effect=["unverified hypothesis", "review notes"])
     def test_proposal_is_explicitly_unverified(self, fake_chat):
         result = research_proposal("Can tiled kernels improve latency?")

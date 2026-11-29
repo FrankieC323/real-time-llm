@@ -78,7 +78,7 @@ class Store:
         return conn
 
     def enqueue(self, kind, payload, *, max_attempts=1, timeout_seconds=300, dedupe_key=None):
-        if kind not in ("benchmark", "research"):
+        if kind not in ("benchmark", "research", "director_plan", "director_review", "experiment"):
             raise ValueError("Unsupported task type")
         if not 1 <= max_attempts <= 5:
             raise ValueError("max_attempts must be 1-5")
@@ -89,23 +89,30 @@ class Store:
             dedupe_key = hashlib.sha256(f"{kind}:{canonical}".encode("utf-8")).hexdigest()
         with closing(self.connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            existing = conn.execute(
-                "SELECT id FROM jobs WHERE dedupe_key=? AND state IN ('queued','running') LIMIT 1",
-                (dedupe_key,),
-            ).fetchone()
-            if existing:
-                conn.commit()
-                return existing["id"]
-            cursor = conn.execute(
-                """INSERT INTO jobs(
-                    kind,payload,state,created_at,max_attempts,timeout_seconds,dedupe_key
-                ) VALUES(?,?,'queued',?,?,?,?)""",
-                (kind, json.dumps(payload), utc_now(), max_attempts, timeout_seconds, dedupe_key),
-            )
+            number = self.enqueue_in_transaction(conn, kind, payload, max_attempts,
+                                                 timeout_seconds, dedupe_key)
             conn.commit()
-            return cursor.lastrowid
+            return number
 
-    def claim(self, worker_id=None, lease_seconds=300):
+    def enqueue_in_transaction(self, conn, kind, payload, max_attempts, timeout_seconds, dedupe_key):
+        """Internal: caller owns a write transaction and has validated the policy."""
+        if not conn.in_transaction:
+            raise ValueError("A write transaction is required")
+        existing = conn.execute(
+            "SELECT id FROM jobs WHERE dedupe_key=? AND state IN ('queued','running') LIMIT 1",
+            (dedupe_key,),
+        ).fetchone()
+        if existing:
+            return existing["id"]
+        cursor = conn.execute(
+            """INSERT INTO jobs(
+                kind,payload,state,created_at,max_attempts,timeout_seconds,dedupe_key
+            ) VALUES(?,?,'queued',?,?,?,?)""",
+            (kind, json.dumps(payload), utc_now(), max_attempts, timeout_seconds, dedupe_key),
+        )
+        return cursor.lastrowid
+
+    def claim(self, worker_id=None, lease_seconds=300, task_ids=None):
         if not 1 <= lease_seconds <= 600:
             raise ValueError("lease_seconds must be 1-600")
         worker_id = worker_id or f"worker-{uuid.uuid4().hex}"
@@ -127,9 +134,15 @@ class Store:
                         "UPDATE jobs SET state='failed',error=?,finished_at=?,lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL WHERE id=?",
                         ("Crash lease expired; maximum attempts reached", now, row["id"]),
                     )
-            row = conn.execute(
-                "SELECT * FROM jobs WHERE state='queued' ORDER BY id LIMIT 1"
-            ).fetchone()
+            sql = "SELECT * FROM jobs WHERE state='queued'"
+            params = ()
+            if task_ids is not None:
+                if not task_ids:
+                    conn.commit()
+                    return None
+                sql += " AND id IN (" + ",".join("?" for _ in task_ids) + ")"
+                params = tuple(task_ids)
+            row = conn.execute(sql + " ORDER BY id LIMIT 1", params).fetchone()
             if row is None:
                 conn.commit()
                 return None
@@ -147,6 +160,7 @@ class Store:
                 "lease_owner": worker_id,
                 "lease_token": lease_token,
                 "lease_expires_at": expiry.isoformat(timespec="seconds"),
+                "attempt_count": row["attempt_count"] + 1,
             }
 
     def renew(self, task_id, lease_owner, lease_token, lease_seconds=300):

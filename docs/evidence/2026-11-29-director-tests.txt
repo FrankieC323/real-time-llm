@@ -1,0 +1,80 @@
+test_all_transitions_survive_restart_and_feed_evidence_to_next_plan (test_director.DirectorTests.test_all_transitions_survive_restart_and_feed_evidence_to_next_plan) ... ok
+test_atomic_queue_link_and_budget_rollback (test_director.DirectorTests.test_atomic_queue_link_and_budget_rollback) ... ok
+test_baseline_mutation_is_refused (test_director.DirectorTests.test_baseline_mutation_is_refused) ... ok
+test_evaluator_rejects_missing_invalid_and_incompatible_evidence (test_director.DirectorTests.test_evaluator_rejects_missing_invalid_and_incompatible_evidence) ... ok
+test_failed_identity_not_repeated_and_attempts_capped (test_director.DirectorTests.test_failed_identity_not_repeated_and_attempts_capped) ... ok
+test_invalid_proposals_and_resource_excess_are_rejected (test_director.DirectorTests.test_invalid_proposals_and_resource_excess_are_rejected) ... ok
+test_limits_pause_stop_idle_and_deadline (test_director.DirectorTests.test_limits_pause_stop_idle_and_deadline) ... ok
+test_local_model_failure_has_no_paid_fallback (test_director.DirectorTests.test_local_model_failure_has_no_paid_fallback) ... ok
+test_no_measurements_is_inconclusive (test_director.DirectorTests.test_no_measurements_is_inconclusive) ... ok
+test_numerical_child_environment_omits_credentials_and_limits_threads (test_director.DirectorTests.test_numerical_child_environment_omits_credentials_and_limits_threads) ... ok
+test_planner_and_reviewer_are_separate_local_conversations (test_director.DirectorTests.test_planner_and_reviewer_are_separate_local_conversations) ... ok
+test_process_count_lock_and_scoped_claim (test_director.DirectorTests.test_process_count_lock_and_scoped_claim) ... ok
+test_real_bounded_cpu_registry_subprocess (test_director.DirectorTests.test_real_bounded_cpu_registry_subprocess) ... ok
+test_restart_after_result_before_evaluation_does_not_rerun (test_director.DirectorTests.test_restart_after_result_before_evaluation_does_not_rerun) ... ok
+test_restart_keeps_duplicate_memory_across_campaigns (test_director.DirectorTests.test_restart_keeps_duplicate_memory_across_campaigns) ... ok
+test_restart_recovers_expired_running_experiment (test_director.DirectorTests.test_restart_recovers_expired_running_experiment) ... ok
+test_review_rejection_and_non_boolean_approval_fail_closed (test_director.DirectorTests.test_review_rejection_and_non_boolean_approval_fail_closed) ... ok
+test_runtime_reservations_and_immutable_budgets (test_director.DirectorTests.test_runtime_reservations_and_immutable_budgets) ... ok
+test_two_ideas_keep_shared_baseline_immutable (test_director.DirectorTests.test_two_ideas_keep_shared_baseline_immutable) ... ok
+test_benchmark (test_lab.ResearchHarnessTests.test_benchmark) ... ok
+test_claim_owner_can_renew_lease (test_lab.ResearchHarnessTests.test_claim_owner_can_renew_lease) ... ok
+test_concurrent_enqueue_creates_one_active_job (test_lab.ResearchHarnessTests.test_concurrent_enqueue_creates_one_active_job) ... ok
+test_cuda_benchmark_acquires_cross_process_resource_lock (test_lab.ResearchHarnessTests.test_cuda_benchmark_acquires_cross_process_resource_lock) ... ok
+test_cuda_benchmark_requires_explicit_gpu_exclusion_gate (test_lab.ResearchHarnessTests.test_cuda_benchmark_requires_explicit_gpu_exclusion_gate) ... ok
+test_deduplication_and_retry_limits (test_lab.ResearchHarnessTests.test_deduplication_and_retry_limits) ... ok
+test_expired_lease_is_requeued (test_lab.ResearchHarnessTests.test_expired_lease_is_requeued) ... ok
+test_limits (test_lab.ResearchHarnessTests.test_limits) ... ok
+test_no_fake_data (test_lab.ResearchHarnessTests.test_no_fake_data) ... ok
+test_queue (test_lab.ResearchHarnessTests.test_queue) ... ok
+test_real_windows_resource_lock_blocks_second_process (test_lab.ResearchHarnessTests.test_real_windows_resource_lock_blocks_second_process) ... ok
+test_real_windows_timeout_terminates_child_and_grandchild (test_lab.ResearchHarnessTests.test_real_windows_timeout_terminates_child_and_grandchild) ... ok
+test_reject_shell (test_lab.ResearchHarnessTests.test_reject_shell) ... ok
+test_retry_and_reclaim_concurrently_preserve_new_owner (test_lab.ResearchHarnessTests.test_retry_and_reclaim_concurrently_preserve_new_owner) ... ok
+test_retry_rechecks_expiry_after_waiting_for_write_lock (test_lab.ResearchHarnessTests.test_retry_rechecks_expiry_after_waiting_for_write_lock) ... ok
+test_stale_worker_cannot_finish_or_retry_reclaimed_job (test_lab.ResearchHarnessTests.test_stale_worker_cannot_finish_or_retry_reclaimed_job) ... ok
+test_subprocess_cleanup_targets_process_group (test_lab.ResearchHarnessTests.test_subprocess_cleanup_targets_process_group) ... ok
+test_windows_cleanup_failure_and_stall_fall_back (test_lab.ResearchHarnessTests.test_windows_cleanup_failure_and_stall_fall_back) ... ok
+test_windows_subprocess_cleanup_uses_taskkill_tree (test_lab.ResearchHarnessTests.test_windows_subprocess_cleanup_uses_taskkill_tree) ... ok
+test_empty_question (test_local_agents.LocalAgentsTests.test_empty_question) ... ok
+test_invalid_backend_rejected (test_local_agents.LocalAgentsTests.test_invalid_backend_rejected) ... ok
+test_local_only_and_bounded (test_local_agents.LocalAgentsTests.test_local_only_and_bounded) ... ok
+test_no_cloud_fallback (test_local_agents.LocalAgentsTests.test_no_cloud_fallback) ... ok
+test_proposal_is_explicitly_unverified (test_local_agents.LocalAgentsTests.test_proposal_is_explicitly_unverified) ... ok
+test_structured_local_output_schema (test_local_agents.LocalAgentsTests.test_structured_local_output_schema) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 11.674s
+
+OK
+Task 1: completed
+Task 2: completed
+Task 3: completed
+Task 4: completed
+Task 1: completed
+Task 2: completed
+Task 3: queued
+Task 3: failed
+Task 4: completed
+Task 1: completed
+Task 1: completed
+Task 2: completed
+Task 3: completed
+Task 2: completed
+Task 1: completed
+Task 2: completed
+Task 1: completed
+Task 2: completed
+Task 3: completed
+Task 4: completed
+Task 1: completed
+Task 2: completed
+Task 3: completed
+Task 1: completed
+Task 2: completed
+Task 1: completed
+Task 2: completed
+Task 3: completed
+Task 4: completed
+Task 5: completed
+Task 6: completed
