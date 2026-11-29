@@ -1,0 +1,9 @@
+{
+  "id": "controlled-matmul-2x2-v1",
+  "operation": "matmul",
+  "dtype": "float32",
+  "seed": 17,
+  "A": [[2, -1], [3, 4]],
+  "B": [[5, 2], [-2, 6]],
+  "system": "Compute C = A @ B using matrix multiplication (not elementwise multiplication). Return only JSON with key product containing the complete numeric matrix C. No explanation, code or commands."
+}

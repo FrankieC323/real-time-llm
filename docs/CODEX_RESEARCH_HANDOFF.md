@@ -139,3 +139,15 @@ and raw v1 evidence are preserved. Active v2 uses new baseline/candidate IDs,
 three batches with three warmups/method, seeded/alternating order, and optionally
 an explicitly preplanned einsum path. New campaigns are required across protocol
 versions. See `docs/tasks/2026-11-29-pr5-methodology.md`; 47 Windows tests passed.
+
+## Issue #6 measurement foundation
+
+`feature/qwen-workload-baselines` adds registered worker tasks for controlled
+same-semantics CPU/CUDA float32 matmul breakdowns and a small local Qwen numeric
+fixture. See `docs/WORKLOAD_BASELINES.md` and the Issue #6 task record. Original
+Qwen source/prompts/model/timing/accuracy remain unavailable: the historical
+workload is **not reproduced**, and no historical speedup is valid. Local hardware
+is an RTX 3060 Laptop GPU with 6 GiB VRAM and 31.70 GiB host RAM, not a verified
+Jetson. Optional local PyTorch 2.6.0+cu126 and qwen2.5:3b support the new fixtures.
+The harness records raw phases, numerical errors, actual resource counters and
+unknowns separately. Large-size verification is sampled, not full-element proof.
