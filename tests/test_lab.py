@@ -342,15 +342,10 @@ class ResearchHarnessTests(unittest.TestCase):
             grandchild_pid = int(Path(pid_file).read_text(encoding="utf-8"))
 
             from research_lab.__main__ import terminate_process_tree
+            cleanup_started = time.monotonic()
             terminate_process_tree(parent)
             time.sleep(0.5)
             self.assertIsNotNone(parent.poll(), "parent process survived termination")
-            try:
-                parent.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                parent.kill()
-                parent.communicate()
-
             result = subprocess.run(
                 ["tasklist", "/FI", f"PID eq {grandchild_pid}", "/FO", "CSV", "/NH"],
                 stdout=subprocess.PIPE,
@@ -358,7 +353,11 @@ class ResearchHarnessTests(unittest.TestCase):
                 text=True,
                 timeout=10,
             )
+            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn(str(grandchild_pid), result.stdout)
+            self.assertLess(time.monotonic() - cleanup_started, 15,
+                            "cleanup must complete before the descendant's natural exit")
+            parent.communicate(timeout=5)
 
 if __name__ == "__main__":
     unittest.main()

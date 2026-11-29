@@ -87,4 +87,7 @@ Read `AGENTS.md`, this file, `docs/ROADMAP.md`, `docs/WINDOWS_LOCAL_SETUP.md`, G
 
 Validated 2026-11-29 on Windows/Python 3.12.7: 24 tests passed, including real
 cross-process lock contention, process-tree termination, retry/reclaim and
-write-lock expiry regression tests. See `docs/tasks/2026-11-29-pr3-corrections.md`.
+write-lock expiry regression tests. The corrected cleanup test checks tasklist's
+exit status and descendant death before pipe collection; all 24 tests passed in
+9.207s outside the restricted process sandbox, against this PR's isolated source.
+See `docs/tasks/2026-11-29-pr3-corrections.md`.
