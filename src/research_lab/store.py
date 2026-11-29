@@ -198,28 +198,28 @@ class Store:
 
     def retry(self, task_id, lease_owner, lease_token, error):
         with closing(self.connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            row = conn.execute(
-                """SELECT attempt_count,max_attempts FROM jobs
+            cursor = conn.execute(
+                """UPDATE jobs SET state='queued',started_at=NULL,finished_at=NULL,
+                   lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL,error=?
                    WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
-                   AND lease_expires_at > ?""",
-                (task_id, lease_owner, lease_token, now),
-            ).fetchone()
-            if row is None:
-                raise ValueError("Lease is stale or expired")
-            if row["attempt_count"] < row["max_attempts"]:
-                conn.execute(
-                    """UPDATE jobs SET state='queued',started_at=NULL,finished_at=NULL,
-                       lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL,error=? WHERE id=?""",
-                    (error, task_id),
-                )
-            else:
-                conn.execute(
-                    """UPDATE jobs SET state='failed',finished_at=?,error=?,
-                       lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL WHERE id=?""",
-                    (utc_now(), error, task_id),
-                )
+                   AND lease_expires_at > ? AND attempt_count < max_attempts""",
+                (error, task_id, lease_owner, lease_token, now),
+            )
+            if cursor.rowcount == 1:
+                conn.commit()
+                return
+            cursor = conn.execute(
+                """UPDATE jobs SET state='failed',finished_at=?,error=?,
+                   lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL
+                   WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
+                   AND lease_expires_at > ? AND attempt_count >= max_attempts""",
+                (utc_now(), error, task_id, lease_owner, lease_token, now),
+            )
             conn.commit()
+            if cursor.rowcount != 1:
+                raise ValueError("Lease is stale or expired")
 
     def all(self):
         with closing(self.connect()) as conn:

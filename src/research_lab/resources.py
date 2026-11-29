@@ -16,6 +16,10 @@ def exclusive_resource(resource_name="gpu", lock_dir=".research-lab"):
         if os.name == "nt":
             import msvcrt
 
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() == 0:
+                handle.write(b"\0")
+                handle.flush()
             handle.seek(0)
             msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
         else:

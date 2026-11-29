@@ -35,15 +35,20 @@ def terminate_process_tree(process):
         return
     if os.name == "nt":
         try:
-            subprocess.run(
+            result = subprocess.run(
                 ["taskkill", "/PID", str(process.pid), "/T", "/F"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=10,
-                check=False,
+                check=True,
             )
-            return
-        except (OSError, subprocess.TimeoutExpired):
+            if result.returncode == 0:
+                try:
+                    process.wait(timeout=5)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
+        except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
             pass
     else:
         try:

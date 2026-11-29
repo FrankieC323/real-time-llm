@@ -78,3 +78,13 @@ Read `AGENTS.md`, this file, `docs/ROADMAP.md`, `docs/WINDOWS_LOCAL_SETUP.md`, G
 - Added concurrent enqueue tests and cross-process GPU resource locking.
 - Added Windows `taskkill /T /F` cleanup and POSIX process-group cleanup for timed-out subprocesses.
 - Full suite result after corrections: 19 tests passed.
+
+## Final review corrections (2026-11-23)
+
+- `Store.retry()` now performs one `BEGIN IMMEDIATE` transaction with atomic, lease-fenced queued/failed updates; stale workers cannot alter a reclaimed job.
+- Added a concurrent retry/reclaim regression test and real Windows resource-lock and process-tree integration tests.
+- Windows task termination now requires a successful `taskkill /T /F` result and verifies the parent exits; failed or stalled cleanup falls back to direct process termination.
+
+Validated 2026-11-29 on Windows/Python 3.12.7: 24 tests passed, including real
+cross-process lock contention, process-tree termination, retry/reclaim and
+write-lock expiry regression tests. See `docs/tasks/2026-11-29-pr3-corrections.md`.

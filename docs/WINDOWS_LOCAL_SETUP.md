@@ -67,6 +67,7 @@ Keep `OLLAMA_HOST` bound to loopback, not a publicly exposed interface. Never pu
 - CUDA benchmarks require `RESEARCH_GPU_EXCLUSIVE=1` and must not run while Ollama inference or another GPU workload is active.
 - `--concurrency 1` is per process. Cross-process CUDA work is additionally serialized by `.research-lab/gpu.lock`; the lock does not detect Ollama or unrelated GPU processes, so stop them before GPU runs.
 - Lease tokens fence stale workers after leases expire. Heartbeats renew active leases while tasks execute.
+- Windows task cleanup uses `taskkill /T /F`, verifies exit, and falls back to direct process termination if cleanup fails or stalls.
 - A research job generates an **unverified proposal**, not implemented/tested code.
 - No API cost for local Ollama inference, but it consumes electricity and GPU memory.
 - No automatic coding, GitHub PR creation, self-generated tasks, machine-wake control, or Jetson telemetry.
