@@ -67,5 +67,5 @@ def director_report(campaign, hypotheses, events):
     lines.extend(["", "## Recorded transitions", "```json", json.dumps(events, indent=2), "```", "",
                   "Proposals and approvals are not results. Supported means this measured protocol only.",
                   "Memory allocation budget is an estimate, not measured peak RSS. Energy, clocks, power mode",
-                  "and LLM accuracy are unknown. This is a CPU kernel experiment, not end-to-end Qwen."])
+                  "and LLM accuracy are unknown. This is a CPU API-call experiment, not pure GEMM kernel time or end-to-end Qwen."])
     return "\n".join(lines)

@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 from research_lab.__main__ import execute_bounded
 from research_lab.director import Director, Limits
-from research_lab.experiments import (BASELINE, EXAMPLE, PROTOCOL, canonical, evaluate,
+from research_lab.experiments import (BASELINE, CANDIDATES, EXAMPLE, PROTOCOL, LEGACY_BASELINE,
+                                      LEGACY_PROTOCOL, canonical, evaluate, paired_matmul,
                                       execute_registered, fingerprint, review_response, validate_proposal)
 from research_lab.resources import exclusive_resource
 from research_lab.store import Store
@@ -22,7 +23,8 @@ def measured(proposal=None):
             "protocol": {**PROTOCOL, **{k: proposal[k] for k in ("size", "seed", "repeats")}},
             "provenance": {"commit_sha": "fixture-sha", "hardware": "fixture-cpu", "python": "3.12",
                            "numpy": "fixture", "os": "fixture-os"},
-            "timings_seconds": {"baseline": [2.] * proposal["repeats"], "candidate": [1.] * proposal["repeats"]},
+            "timings_seconds": {"baseline": [2.] * (proposal["repeats"] * PROTOCOL["batches"]),
+                                "candidate": [1.] * (proposal["repeats"] * PROTOCOL["batches"])},
             "relative_errors": {"baseline": 1e-7, "candidate": 1e-7}}
 
 
@@ -244,9 +246,9 @@ class DirectorTests(unittest.TestCase):
             self.assertEqual(evaluate(EXAMPLE, result)["verdict"], "inconclusive")
         bad = {**measured(), "relative_errors": {"baseline": 1e-7, "candidate": 1.}}
         self.assertEqual(evaluate(EXAMPLE, bad)["verdict"], "falsified")
-        slow = {**measured(), "timings_seconds": {"baseline": [1]*5, "candidate": [2]*5}}
+        slow = {**measured(), "timings_seconds": {"baseline": [1]*15, "candidate": [2]*15}}
         self.assertEqual(evaluate(EXAMPLE, slow)["verdict"], "falsified")
-        noisy = {**measured(), "timings_seconds": {"baseline": [1, 2, 1, 2, 1], "candidate": [1]*5}}
+        noisy = {**measured(), "timings_seconds": {"baseline": [1, 2, 1, 2, 1]*3, "candidate": [1]*15}}
         self.assertEqual(evaluate(EXAMPLE, noisy)["verdict"], "inconclusive")
 
     def test_planner_and_reviewer_are_separate_local_conversations(self):
@@ -264,10 +266,37 @@ class DirectorTests(unittest.TestCase):
         self.worker_patch.stop()
         result = execute_bounded({"kind": "experiment", "payload": {"proposal": EXAMPLE, "memory_mb": 256}}, 15)
         self.assertEqual(result["protocol"]["size"], 128)
-        self.assertEqual(len(result["timings_seconds"]["candidate"]), 5)
+        self.assertEqual(len(result["timings_seconds"]["candidate"]), 15)
         self.assertLess(result["relative_errors"]["candidate"], 1e-5)
         self.assertIsNone(result["provenance"]["energy_joules"])
         self.assertIsNotNone(evaluate(EXAMPLE, result)["speedup"])
+
+    def test_v1_definition_is_preserved_and_cannot_be_evaluated_as_v2(self):
+        with closing(self.store.connect()) as conn:
+            conn.execute("CREATE TABLE experiment_baselines(id TEXT PRIMARY KEY,definition TEXT NOT NULL)")
+            conn.execute("INSERT INTO experiment_baselines VALUES (?,?)", (LEGACY_BASELINE, canonical(LEGACY_PROTOCOL)))
+            conn.commit()
+        self.director()
+        with closing(self.store.connect()) as conn:
+            self.assertEqual(conn.execute("SELECT definition FROM experiment_baselines WHERE id=?",
+                                         (LEGACY_BASELINE,)).fetchone()[0], canonical(LEGACY_PROTOCOL))
+        legacy = {**measured(), "baseline_id": LEGACY_BASELINE, "protocol": LEGACY_PROTOCOL}
+        self.assertEqual(evaluate(EXAMPLE, legacy)["verdict"], "inconclusive")
+
+    def test_replication_is_required_and_preplanning_is_outside_trials(self):
+        incomplete = measured()
+        incomplete["timings_seconds"] = {"baseline": [2]*5, "candidate": [1]*5}
+        self.assertEqual(evaluate(EXAMPLE, incomplete)["verdict"], "inconclusive")
+        import numpy as np
+        with patch("research_lab.experiments.np.einsum_path", wraps=np.einsum_path) as plan:
+            result = paired_matmul({**EXAMPLE, "candidate": CANDIDATES[2]})
+        # NumPy may internally validate the supplied path; only explicit optimization
+        # ('optimal') is planning. Validation/dispatch remains in timed API calls.
+        explicit = [call for call in plan.call_args_list if call.kwargs.get("optimize") == "optimal"]
+        self.assertEqual(len(explicit), 1)
+        self.assertGreaterEqual(result["candidate_preplanning_seconds"], 0)
+        self.assertEqual({t["batch"] for t in result["trial_order"]}, {0,1,2})
+        self.assertEqual(len(result["timings_seconds"]["candidate"]), 15)
 
 
 if __name__ == "__main__":

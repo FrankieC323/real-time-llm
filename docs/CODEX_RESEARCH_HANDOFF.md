@@ -130,3 +130,12 @@ the final precision correction is separately validated in the task record. Draft
 https://github.com/FrankieC323/real-time-llm/pull/5. Detailed validation and evidence are maintained in
 `docs/tasks/2026-11-29-director-v1.md`. This does not validate continuous desktop
 operation, Windows scheduling, CUDA/Jetson or end-to-end Qwen inference.
+
+## PR #5 methodology correction
+
+V1 einsum timings include optimize/path-selection overhead despite the archived
+"kernel only" label. Interpret those trials as API-call latency only. Definitions
+and raw v1 evidence are preserved. Active v2 uses new baseline/candidate IDs,
+three batches with three warmups/method, seeded/alternating order, and optionally
+an explicitly preplanned einsum path. New campaigns are required across protocol
+versions. See `docs/tasks/2026-11-29-pr5-methodology.md`; 47 Windows tests passed.

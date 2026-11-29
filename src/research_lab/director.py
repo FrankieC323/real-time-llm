@@ -33,7 +33,7 @@ class Limits:
 
 
 class Director:
-    def __init__(self, store, artifacts, campaign="matmul-v1", limits=None):
+    def __init__(self, store, artifacts, campaign="matmul-v2", limits=None):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", campaign):
             raise ValueError("Invalid campaign ID")
         self.store, self.artifacts, self.campaign = store, Path(artifacts), campaign
@@ -71,11 +71,11 @@ class Director:
             now = datetime.now(timezone.utc)
             conn.execute("""INSERT OR IGNORE INTO director_campaigns
                 (id,config,state,created_at,deadline,last_progress) VALUES (?,?,'active',?,?,?)""",
-                         (campaign, canonical(asdict(limits)), now.isoformat(),
+                         (campaign, canonical({**asdict(limits), "baseline_id": BASELINE}), now.isoformat(),
                           (now + timedelta(seconds=limits.runtime_seconds)).isoformat(), now.isoformat()))
             saved = json.loads(conn.execute("SELECT config FROM director_campaigns WHERE id=?", (campaign,)).fetchone()[0])
-            if saved != asdict(limits):
-                raise ValueError("Campaign budgets are immutable; resume with the same limits or use a new ID")
+            if saved != {**asdict(limits), "baseline_id": BASELINE}:
+                raise ValueError("Campaign budgets/protocol are immutable; use matching limits and protocol or a new campaign ID")
             conn.commit()
         self.limits = limits
 

@@ -201,7 +201,7 @@ def main():
     w.add_argument("--concurrency", type=int, default=1)
     w.add_argument("--worker-id")
     d = cmd.add_parser("director", help="Bounded local research campaign (CPU registry only)")
-    d.add_argument("--campaign", default="matmul-v1")
+    d.add_argument("--campaign", default="matmul-v2")
     d.add_argument("--max-hypotheses", type=int, default=3)
     d.add_argument("--runtime-seconds", type=int, default=900)
     d.add_argument("--max-idle-seconds", type=int, default=60)

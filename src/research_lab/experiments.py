@@ -14,13 +14,19 @@ import time
 import numpy as np
 from .resources import exclusive_resource
 
-BASELINE = "numpy-matmul-f32-v1"
-CANDIDATES = (BASELINE, "numpy-einsum-f32-v1")
-PROTOCOL = {
+LEGACY_BASELINE = "numpy-matmul-f32-v1"
+LEGACY_PROTOCOL = {
     "version": 1, "operation": "matmul", "device": "cpu", "dtype": "float32",
     "distribution": "numpy.default_rng.standard_normal", "reference": "float64 matmul",
     "warmups": 1, "ordering": "alternating baseline/candidate", "cpu_threads": 1,
     "timing": "kernel only; allocation included; reference and warmup excluded",
+}
+BASELINE = "numpy-matmul-f32-v2"
+CANDIDATES = (BASELINE, "numpy-einsum-optimize-api-f32-v2", "numpy-einsum-preplanned-api-f32-v2")
+PROTOCOL = {
+    **LEGACY_PROTOCOL, "version": 2, "warmups": 3, "batches": 3,
+    "ordering": "seeded random starting method per batch; alternating within batch",
+    "timing": "API-call latency including output allocation/dispatch and optimize=True path selection; reference/warmups and explicit preplanning excluded",
 }
 EXAMPLE = {
     "question": "Does optimized einsum improve CPU dense matmul latency?",
@@ -121,8 +127,9 @@ def execute_registered(kind, payload):
             "You are a numerical scientist proposing ONE untested falsifiable experiment. "
             "Use exactly the schema in example, including explicit baseline, error tolerance, "
             "numerical speedup target, uncertainty and falsification criterion. Allowed sizes "
-            "128/512/1024; candidates numpy-matmul-f32-v1 (baseline replication) or "
-            "numpy-einsum-f32-v1 (optimized einsum). No code, commands or extra keys. "
+            f"128/512/1024; candidates {CANDIDATES}. These measure API-call latency, "
+            "including per-call path selection for optimize-api; preplanned-api plans once before timing. "
+            "No pure GEMM kernel or general algorithmic claim is tested. No code, commands or extra keys. "
             "Use measured history to select a novel next experiment; never repeat an identity. "
             "Prefer establishing 128/512/1024 baselines first. Missing scientific criteria "
             "must result in a rejected proposal, never guessed measurements. Return only the "
@@ -178,29 +185,44 @@ def paired_matmul(proposal):
     a = rng.standard_normal((size, size), dtype=np.float32)
     b = rng.standard_normal((size, size), dtype=np.float32)
     reference = a.astype(np.float64) @ b.astype(np.float64)
+    planning_seconds = None
+    path = None
+    if proposal["candidate"] == CANDIDATES[2]:
+        planning_start = time.perf_counter()
+        path = np.einsum_path("ik,kj->ij", a, b, optimize="optimal")[0]
+        planning_seconds = time.perf_counter() - planning_start
     operations = {BASELINE: lambda: a @ b,
-                  CANDIDATES[1]: lambda: np.einsum("ik,kj->ij", a, b, optimize=True)}
+                  CANDIDATES[1]: lambda: np.einsum("ik,kj->ij", a, b, optimize=True),
+                  CANDIDATES[2]: lambda: np.einsum("ik,kj->ij", a, b, optimize=path)}
     methods = {"baseline": operations[BASELINE], "candidate": operations[proposal["candidate"]]}
     timings = {k: [] for k in methods}
     errors = {}
-    for operation in methods.values():
-        operation()  # one warmup for each implementation
-    for repeat in range(proposal["repeats"]):
-        for label in (list(methods) if repeat % 2 == 0 else list(reversed(methods))):
-            start = time.perf_counter()
-            output = methods[label]()
-            timings[label].append(time.perf_counter() - start)
-            difference = output.astype(np.float64) - reference
-            errors[label] = float(np.linalg.norm(difference) / max(float(np.linalg.norm(reference)), 1e-30))
+    order_rng = np.random.default_rng(proposal["seed"])
+    trial_order = []
+    for batch in range(PROTOCOL["batches"]):
+        for operation in methods.values():
+            for _ in range(PROTOCOL["warmups"]):
+                operation()
+        reverse_first = int(order_rng.integers(2))
+        for repeat in range(proposal["repeats"]):
+            order = list(methods) if (repeat + reverse_first) % 2 == 0 else list(reversed(methods))
+            trial_order.append({"batch": batch, "repeat": repeat, "order": order})
+            for label in order:
+                start = time.perf_counter()
+                output = methods[label]()
+                timings[label].append(time.perf_counter() - start)
+                difference = output.astype(np.float64) - reference
+                errors[label] = float(np.linalg.norm(difference) / max(float(np.linalg.norm(reference)), 1e-30))
     control = {**PROTOCOL, "size": size, "seed": proposal["seed"], "repeats": proposal["repeats"]}
     return {
         "baseline_id": BASELINE, "candidate_id": proposal["candidate"], "protocol": control,
         "provenance": provenance(), "timings_seconds": timings, "relative_errors": errors,
         "estimated_workspace_mb": workspace_mb(proposal),
+        "candidate_preplanning_seconds": planning_seconds, "trial_order": trial_order,
         "latency_seconds": {label: {"median": statistics.median(values), "min": min(values),
                                     "max": max(values), "p95": sorted(values)[math.ceil(.95*len(values))-1]}
                             for label, values in timings.items()},
-        "notes": "CPU kernel microbenchmark; transfers, LLM inference and energy are unmeasured.",
+        "notes": "Replicated CPU API-call benchmark, not pure GEMM kernel time. Optimize=True includes path selection; explicit preplanning is separate. Transfers, LLM inference and energy are unmeasured.",
     }
 
 
@@ -219,7 +241,7 @@ def evaluate(proposal, result):
         timings = result["timings_seconds"]
         for label in ("baseline", "candidate"):
             values = timings[label]
-            if len(values) != proposal["repeats"] or any(
+            if len(values) != proposal["repeats"] * PROTOCOL["batches"] or any(
                     type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in values):
                 return missing
         errors = result["relative_errors"]
@@ -232,14 +254,17 @@ def evaluate(proposal, result):
         low, high = min(baseline)/max(candidate), max(baseline)/min(candidate)
         speedup = statistics.median(baseline)/statistics.median(candidate)
         if errors["candidate"] > proposal["relative_error_tolerance"]:
-            verdict, reason = "falsified", "Candidate exceeded numerical error tolerance"
+            verdict, reason = "falsified", "Falsified in this measured API-call protocol: candidate exceeded numerical tolerance"
         elif low >= proposal["min_speedup"]:
-            verdict, reason = "supported", "Observed range exceeds target; replication still required"
+            verdict, reason = "supported", "Supported in this replicated API-call protocol only; no general algorithmic conclusion"
         elif high < proposal["min_speedup"]:
-            verdict, reason = "falsified", "Observed range falls below speedup target"
+            verdict, reason = "falsified", "Falsified in this measured API-call protocol: observed range falls below target"
         else:
             verdict, reason = "inconclusive", "Observed timing range overlaps the target"
         return {"verdict": verdict, "reason": reason, "speedup": speedup,
+                "batch_speedups": [statistics.median(baseline[i:i+proposal['repeats']]) /
+                                   statistics.median(candidate[i:i+proposal['repeats']])
+                                   for i in range(0, len(baseline), proposal['repeats'])],
                 "speedup_observed_range": [low, high], "relative_errors": errors,
                 "uncertainty": "Observed extrema only, not a statistical confidence interval"}
     except (KeyError, TypeError, ValueError, ZeroDivisionError):

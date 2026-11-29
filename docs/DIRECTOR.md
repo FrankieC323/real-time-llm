@@ -13,7 +13,7 @@ From the repository root, using your installed Python environment:
 
 ```powershell
 $env:OLLAMA_MODEL = 'qwen2.5:7b' # select an already downloaded local model
-python -m research_lab director --campaign matmul-v1 --max-hypotheses 3 --runtime-seconds 900
+python -m research_lab director --campaign matmul-v2 --max-hypotheses 3 --runtime-seconds 900
 ```
 
 Run the same command to resume after interruption. The database, campaign ID and
@@ -44,16 +44,27 @@ Reviewer rejection is recorded separately. A completed measurement can falsify a
 hypothesis; completed never means that the scientific claim succeeded. Planner
 errors and duplicate rejections consume hypothesis cycles and no-progress budget.
 History, measured verdicts, novelty and proposed priority guide subsequent choices.
-The first registry provides six identities: two methods across three matrix sizes.
+The v2 registry provides nine identities: three methods across three matrix sizes.
 Rewording, priority changes, seeds and repeated campaigns do not bypass the global
 identity check. A genuinely different implementation requires a new registry ID.
 
 ## Registry and evidence
 
-V1 permits only CPU float32 dense matmul at 128, 512 or 1024, with NumPy matmul or
-optimized NumPy einsum. Both are compared with the immutable numpy-matmul-f32-v1
-baseline in the same subprocess using identical inputs, seed and precision. Each
-has one warmup; timed ordering alternates; correctness uses a float64 reference.
+V2 permits CPU float32 dense matmul at 128, 512 or 1024, with NumPy matmul,
+einsum(optimize=True), or an explicitly preplanned einsum path. Comparisons use
+the immutable numpy-matmul-f32-v2 baseline with identical inputs, seed and precision.
+There are three batches, each with three warmups per method and the requested
+repeat count. Starting order is seeded per batch and alternates within each batch.
+Correctness uses a float64 reference. Timing measures **API-call latency**, including
+output allocation, dispatch and per-call path selection for optimize=True.
+Preplanned-path creation is measured separately; path validation/dispatch still
+remain in its API-call latency. Neither candidate measures pure GEMM kernel time.
+
+V1 definitions, raw evidence and measured samples are preserved unchanged. The
+v1 timing label was misleading: its optimize=True measurements include planning.
+Interpret its verdicts only within those measured API calls, never as general
+algorithmic conclusions. V1 campaigns cannot resume under v2; use a new campaign
+ID. Old evidence is not silently reclassified or pooled with replicated v2 trials.
 The planner must supply an explicit error tolerance (1e-8 through 1e-4), speedup
 target, falsification criterion, uncertainty, source, priority and resource request.
 Exact schema: `EXAMPLE` in `src/research_lab/experiments.py`. Unsupported commands,
