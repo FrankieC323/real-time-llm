@@ -26,6 +26,7 @@ test_deduplication_and_retry_limits (test_lab.ResearchHarnessTests.test_deduplic
 test_expired_lease_is_requeued (test_lab.ResearchHarnessTests.test_expired_lease_is_requeued) ... ok
 test_limits (test_lab.ResearchHarnessTests.test_limits) ... ok
 test_no_fake_data (test_lab.ResearchHarnessTests.test_no_fake_data) ... ok
+test_one_second_lease_survives_crossing_a_second_boundary (test_lab.ResearchHarnessTests.test_one_second_lease_survives_crossing_a_second_boundary) ... ok
 test_queue (test_lab.ResearchHarnessTests.test_queue) ... ok
 test_real_windows_resource_lock_blocks_second_process (test_lab.ResearchHarnessTests.test_real_windows_resource_lock_blocks_second_process) ... ok
 test_real_windows_timeout_terminates_child_and_grandchild (test_lab.ResearchHarnessTests.test_real_windows_timeout_terminates_child_and_grandchild) ... ok
@@ -44,7 +45,7 @@ test_proposal_is_explicitly_unverified (test_local_agents.LocalAgentsTests.test_
 test_structured_local_output_schema (test_local_agents.LocalAgentsTests.test_structured_local_output_schema) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 11.674s
+Ran 45 tests in 11.933s
 
 OK
 Task 1: completed

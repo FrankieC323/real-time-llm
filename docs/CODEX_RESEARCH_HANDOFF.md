@@ -122,7 +122,11 @@ einsum experiments were measured and evaluated; the first was inconclusive
 (0.931x median ratio, observed range overlapped the target), the second falsified
 the 5% speedup claim (0.711x). The campaign stopped at its two-cycle cap. Initial
 exploratory malformed proposals and review rejections were recorded safely.
-All 44 local Windows tests passed; Ubuntu/Windows CI passed. Draft PR #5:
+After an additional CI-discovered second-boundary bug, PR #3 correction 30494bb
+preserves full lease timestamp precision; a deterministic clock test prevents
+regression. The isolated worker suite passed 25 tests; the final combined local
+Windows suite passed 45 tests. The initial 44-test Ubuntu/Windows CI passed, and
+the final precision correction is separately validated in the task record. Draft PR #5:
 https://github.com/FrankieC323/real-time-llm/pull/5. Detailed validation and evidence are maintained in
 `docs/tasks/2026-11-29-director-v1.md`. This does not validate continuous desktop
 operation, Windows scheduling, CUDA/Jetson or end-to-end Qwen inference.
