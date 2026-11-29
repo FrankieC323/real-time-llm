@@ -117,9 +117,12 @@ schema, controls and limits. The director is opt-in, not a scheduled service.
   for unmeasured memory/energy/clocks/power/LLM accuracy. Observed extrema are not
   confidence intervals; missing evidence is inconclusive.
 
-Live local qwen2.5:7b smoke: approved 512x512 einsum experiment falsified its 5%
-speedup claim (0.928x median ratio); the next 128x128 idea was independently
-rejected and the two-cycle campaign stopped. Initial malformed proposals were
-rejected safely. Detailed final validation and evidence are maintained in
+Live local qwen2.5:7b smoke on clean commit ddddcf2: reviewed 512x512 and 128x128
+einsum experiments were measured and evaluated; the first was inconclusive
+(0.931x median ratio, observed range overlapped the target), the second falsified
+the 5% speedup claim (0.711x). The campaign stopped at its two-cycle cap. Initial
+exploratory malformed proposals and review rejections were recorded safely.
+All 44 local Windows tests passed; Ubuntu/Windows CI passed. Draft PR #5:
+https://github.com/FrankieC323/real-time-llm/pull/5. Detailed validation and evidence are maintained in
 `docs/tasks/2026-11-29-director-v1.md`. This does not validate continuous desktop
 operation, Windows scheduling, CUDA/Jetson or end-to-end Qwen inference.
