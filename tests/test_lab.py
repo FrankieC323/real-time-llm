@@ -8,7 +8,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock, patch
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from research_lab.benchmark import benchmark
 from research_lab.reports import daily_report
@@ -170,6 +170,20 @@ class ResearchHarnessTests(unittest.TestCase):
                 lease_seconds=300,
             )
             self.assertTrue(renewed)
+
+    def test_one_second_lease_survives_crossing_a_second_boundary(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = Store(Path(temp) / "lab.sqlite")
+            instant = datetime(2026, 11, 29, 12, 0, 0, 999500, tzinfo=timezone.utc)
+            with patch("research_lab.store.datetime") as clock:
+                clock.now.return_value = instant
+                store.enqueue("benchmark", {"size": 8})
+                task = store.claim(worker_id="boundary", lease_seconds=1)
+                self.assertEqual(task["lease_expires_at"], (instant + timedelta(seconds=1)).isoformat())
+                clock.now.return_value = instant + timedelta(milliseconds=1)
+                store.renew(task["id"], "boundary", task["lease_token"], lease_seconds=1)
+                store.finish(task["id"], "boundary", task["lease_token"], result={"valid": True})
+            self.assertEqual(store.all()[0]["state"], "completed")
 
     def test_retry_and_reclaim_concurrently_preserve_new_owner(self):
         with tempfile.TemporaryDirectory() as temp:

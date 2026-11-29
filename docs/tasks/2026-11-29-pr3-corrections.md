@@ -31,3 +31,10 @@ File locking excludes cooperating processes only. Scheduling, Jetson, long-lived
 deployment, GPU performance and external GPU interference remain unvalidated.
 Next: implement Issue #4's allowlisted director on a separate stacked branch;
 no model-generated code execution or paid APIs.
+
+Additional CI-discovered boundary correction: whole-second timestamp rounding
+could shorten a one-second lease to almost zero near a clock boundary. All lease
+timestamps/comparisons now retain microseconds; a deterministic clock regression
+claims at .999500 and renews across the second boundary after 1 ms. The isolated
+PR #3 Windows suite passed **25 tests in 9.592s** after this change. This was found
+while validating the stacked director PR; no measurement implementation changed.

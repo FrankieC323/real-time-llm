@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 def utc_now():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 class Store:
@@ -150,7 +150,7 @@ class Store:
             lease_token = uuid.uuid4().hex
             conn.execute(
                 "UPDATE jobs SET state='running',started_at=?,lease_owner=?,lease_expires_at=?,lease_token=?,attempt_count=attempt_count+1 WHERE id=?",
-                (now, worker_id, expiry.isoformat(timespec="seconds"), lease_token, row["id"]),
+                (now, worker_id, expiry.isoformat(timespec="microseconds"), lease_token, row["id"]),
             )
             conn.commit()
             return {
@@ -159,7 +159,7 @@ class Store:
                 "state": "running",
                 "lease_owner": worker_id,
                 "lease_token": lease_token,
-                "lease_expires_at": expiry.isoformat(timespec="seconds"),
+                "lease_expires_at": expiry.isoformat(timespec="microseconds"),
                 "attempt_count": row["attempt_count"] + 1,
             }
 
@@ -174,17 +174,17 @@ class Store:
                    WHERE id=? AND state='running' AND lease_owner=? AND lease_token=?
                    AND lease_expires_at > ?""",
                 (
-                    expiry.isoformat(timespec="seconds"),
+                    expiry.isoformat(timespec="microseconds"),
                     task_id,
                     lease_owner,
                     lease_token,
-                    now.isoformat(timespec="seconds"),
+                    now.isoformat(timespec="microseconds"),
                 ),
             )
             conn.commit()
             if cursor.rowcount != 1:
                 raise ValueError("Lease is stale or expired")
-            return expiry.isoformat(timespec="seconds")
+            return expiry.isoformat(timespec="microseconds")
 
     def finish(self, task_id, lease_owner, lease_token, result=None, error=None):
         state = "failed" if error else "completed"
@@ -199,11 +199,11 @@ class Store:
                     state,
                     json.dumps(result) if result is not None else None,
                     error,
-                    now.isoformat(timespec="seconds"),
+                    now.isoformat(timespec="microseconds"),
                     task_id,
                     lease_owner,
                     lease_token,
-                    now.isoformat(timespec="seconds"),
+                    now.isoformat(timespec="microseconds"),
                 ),
             )
             conn.commit()
@@ -213,7 +213,7 @@ class Store:
     def retry(self, task_id, lease_owner, lease_token, error):
         with closing(self.connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            now = datetime.now(timezone.utc).isoformat(timespec="microseconds")
             cursor = conn.execute(
                 """UPDATE jobs SET state='queued',started_at=NULL,finished_at=NULL,
                    lease_owner=NULL,lease_expires_at=NULL,lease_token=NULL,error=?
