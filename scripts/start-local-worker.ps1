@@ -2,6 +2,7 @@
 param(
     [int]$PollSeconds = 30,
     [int]$RestartDelaySeconds = 20,
+    [int]$LeaseSeconds = 300,
     [switch]$RunOnce
 )
 $ErrorActionPreference = 'Stop'
@@ -15,9 +16,9 @@ if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = 'qwen2.5-coder:7b' }
 Write-Host "Local research worker started (backend=$env:RESEARCH_LLM_BACKEND). Stop with Ctrl+C."
 while ($true) {
     if ($RunOnce) {
-        & $python -m research_lab worker --max-tasks 1
+        & $python -m research_lab worker --max-tasks 1 --concurrency 1 --lease-seconds $LeaseSeconds
     } else {
-        & $python -m research_lab worker --forever --poll-seconds $PollSeconds
+        & $python -m research_lab worker --forever --poll-seconds $PollSeconds --concurrency 1 --lease-seconds $LeaseSeconds
     }
     $exitCode = $LASTEXITCODE
     if ($RunOnce) { exit $exitCode }

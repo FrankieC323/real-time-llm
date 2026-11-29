@@ -4,7 +4,9 @@ import math
 import platform
 import statistics
 import time
+import os
 import numpy as np
+from .resources import exclusive_resource
 
 def benchmark(size=128, repeat=3, device="cpu", seed=17, allow_large=False):
     if size < 2 or size > 8192 or (size > 4096 and not allow_large):
@@ -25,24 +27,30 @@ def benchmark(size=128, repeat=3, device="cpu", seed=17, allow_large=False):
             times.append(time.perf_counter() - start)
         hardware = platform.processor() or platform.machine()
     elif device == "cuda":
-        try:
-            import torch
-        except ImportError as e:
-            raise RuntimeError("Install PyTorch for CUDA benchmarking") from e
-        if not torch.cuda.is_available():
-            raise RuntimeError("CUDA unavailable")
-        torch.backends.cuda.matmul.allow_tf32 = False
-        ta = torch.from_numpy(a).to("cuda")
-        tb = torch.from_numpy(b).to("cuda")
-        _ = ta @ tb
-        torch.cuda.synchronize()
-        for _ in range(repeat):
-            start = time.perf_counter()
-            out = ta @ tb
+        if os.environ.get("RESEARCH_GPU_EXCLUSIVE") != "1":
+            raise RuntimeError(
+                "CUDA benchmark blocked: set RESEARCH_GPU_EXCLUSIVE=1 only when "
+                "local-model inference and competing GPU work are stopped"
+            )
+        with exclusive_resource("gpu"):
+            try:
+                import torch
+            except ImportError as e:
+                raise RuntimeError("Install PyTorch for CUDA benchmarking") from e
+            if not torch.cuda.is_available():
+                raise RuntimeError("CUDA unavailable")
+            torch.backends.cuda.matmul.allow_tf32 = False
+            ta = torch.from_numpy(a).to("cuda")
+            tb = torch.from_numpy(b).to("cuda")
+            _ = ta @ tb
             torch.cuda.synchronize()
-            times.append(time.perf_counter() - start)
-        output = out.cpu().numpy()
-        hardware = torch.cuda.get_device_name(0)
+            for _ in range(repeat):
+                start = time.perf_counter()
+                out = ta @ tb
+                torch.cuda.synchronize()
+                times.append(time.perf_counter() - start)
+            output = out.cpu().numpy()
+            hardware = torch.cuda.get_device_name(0)
     else:
         raise ValueError("device must be cpu or cuda")
     difference = output.astype(np.float64) - reference
