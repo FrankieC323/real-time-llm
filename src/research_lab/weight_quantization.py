@@ -50,6 +50,15 @@ def digest(array):
     return hashlib.sha256(memoryview(np.ascontiguousarray(array)).cast('B')).hexdigest()
 
 
+def array_artifact(array):
+    """Retain small measured outputs/references, not merely their checksums."""
+    path = Path('.research-lab/artifacts/quantization-arrays')/(digest(array)+'.npy')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    np.save(path,array,allow_pickle=False)
+    return {'path':path.as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+            'array_sha256':digest(array),'shape':list(array.shape),'dtype':str(array.dtype)}
+
+
 def pack_int4(codes):
     flat = np.asarray(codes).ravel()
     if not np.issubdtype(flat.dtype, np.integer) or np.any(flat < -7) or np.any(flat > 7):
@@ -234,6 +243,8 @@ def benchmark_quantization(payload):
                     out = buffers[name]['output'].cpu().numpy()
                     case = cases[name]
                     case['output_sha256'] = digest(out)
+                    case['output_artifact'] = array_artifact(out)
+                    case['dequantized_weight_reference_output_artifact'] = array_artifact(case['reference_output'])
                     case['output_error_vs_original_fp16_float64'] = errors(out,ref,.02)
                     case['implementation_output_error'] = errors(out,case.pop('reference_output'),.001)
                     case['samples'] = trials[name]
@@ -267,6 +278,7 @@ def benchmark_quantization(payload):
                 'execution': 'materialize FP16 weights then identical preallocated torch.mm/cuBLAS; no graphs/fusion/tuning',
                 'accuracy_thresholds': {'weight_relative_l2': .01, 'output_relative_l2': .02, 'implementation_relative_l2': .001}},
             'inputs_sha256': {'activation': digest(a), 'original_fp16_weight': digest(w)},
+            'activation_artifact': array_artifact(a), 'original_reference_artifact': array_artifact(ref),
             'reference': 'full float64 GEMV of identical original FP16 tensors',
             'trial_order': orders, 'cases': cases, 'telemetry': monitor.result(),
             'status': 'measured' if all(c['implementation_passed'] for c in cases.values()) else 'implementation_failed',
