@@ -1,0 +1,15 @@
+{
+  "id": "bounded-post-gap-recovery-v1",
+  "started_at": "2026-11-30T00:23:47.399750+00:00",
+  "deadline": "2026-11-30T00:43:47.399750+00:00",
+  "idle_sleep_prevention": "Windows ES_SYSTEM_REQUIRED only; restored on exit",
+  "lease_seconds": 600,
+  "jobs": [
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "finished_at": "2026-11-30T00:27:24.816693+00:00"
+}

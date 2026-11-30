@@ -16,6 +16,9 @@ from .reports import task_report, daily_report, write
 
 
 def execute_task(task):
+    if task["kind"] in ("numerical_baseline", "qwen_fixture"):
+        from .workloads import execute_workload
+        return execute_workload(task["kind"], task["payload"])
     if task["kind"] in ("director_plan", "director_review", "experiment"):
         from .experiments import execute_registered
         return execute_registered(task["kind"], task["payload"])
@@ -72,18 +75,19 @@ def execute_bounded(task, timeout_seconds):
         "text": True,
         "cwd": str(Path.cwd()),
     }
-    if task["kind"] in ("director_plan", "director_review", "experiment"):
+    if task["kind"] in ("director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture"):
         # Child imports NumPy only after these limits are installed. No API credentials
         # or paid-backend selection are inherited by director tasks.
         permitted = {"SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "USERPROFILE",
                      "LOCALAPPDATA", "APPDATA", "PYTHONPATH", "VIRTUAL_ENV", "OLLAMA_MODEL",
                      "PROCESSOR_IDENTIFIER", "PROCESSOR_ARCHITECTURE", "COMPUTERNAME",
-                     "HOMEDRIVE", "HOMEPATH", "PROGRAMFILES", "PROGRAMFILES(X86)"}
+                     "HOMEDRIVE", "HOMEPATH", "PROGRAMFILES", "PROGRAMFILES(X86)", "RESEARCH_GPU_EXCLUSIVE"}
         env = {k: v for k, v in os.environ.items() if k.upper() in permitted}
         env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
                     "MKL_NUM_THREADS": "1", "BLIS_NUM_THREADS": "1",
                     "VECLIB_MAXIMUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1",
-                    "RESEARCH_LLM_BACKEND": "ollama"})
+                    "RESEARCH_LLM_BACKEND": "ollama", "NVIDIA_TF32_OVERRIDE": "0",
+                    "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
         try:
             env["RESEARCH_COMMIT_SHA"] = subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], text=True, timeout=5).strip()
@@ -211,6 +215,16 @@ def main():
     d.add_argument("--poll-seconds", type=float, default=2)
     r = cmd.add_parser("report")
     r.add_argument("--date", help="UTC date YYYY-MM-DD")
+    q = cmd.add_parser("workload", help="Run a registered local workload through the existing queue")
+    q.add_argument("--mode", choices=["baseline", "fixture"], required=True)
+    q.add_argument("--backend", choices=["cpu", "cuda", "qwen"], default="cpu")
+    q.add_argument("--size", type=int, choices=[128,512,1024,2048,4096,8000], default=128)
+    q.add_argument("--seed", type=int, default=17)
+    q.add_argument("--repeat", type=int, default=3)
+    q.add_argument("--memory-mb", type=int, default=6144)
+    q.add_argument("--fixture", default="fixtures/matmul-2x2-v1.json")
+    q.add_argument("--model", default="qwen2.5:3b")
+    q.add_argument("--allow-gpu", action="store_true", help="Assert unrelated GPU workloads are stopped")
     args = parser.parse_args()
     if args.cmd == "_execute_task":
         try:
@@ -225,7 +239,34 @@ def main():
         return
     store = Store(args.db)
     artifacts = Path(args.artifacts)
-    if args.cmd == "director":
+    if args.cmd == "workload":
+        from .workloads import BASELINE_PROTOCOL, FIXTURE_PROTOCOL_ID
+        if args.backend == "qwen" and args.mode != "fixture":
+            parser.error("Qwen output generation is bounded to the small fixture")
+        if args.backend in ("cuda", "qwen"):
+            if not args.allow_gpu:
+                parser.error("--allow-gpu required after stopping competing GPU activity")
+            os.environ["RESEARCH_GPU_EXCLUSIVE"] = "1"
+        if args.mode == "baseline":
+            kind = "numerical_baseline"
+            payload = {"size": args.size, "device": args.backend, "seed": args.seed,
+                       "repeat": args.repeat, "memory_mb": args.memory_mb, "protocol_id": BASELINE_PROTOCOL["id"]}
+        else:
+            kind = "qwen_fixture"
+            fixture_path = Path(args.fixture).resolve()
+            payload = {"fixture": str(fixture_path.relative_to(Path.cwd())) if fixture_path.is_relative_to(Path.cwd()) else str(fixture_path),
+                       "backend": args.backend, "repeat": args.repeat,
+                       "model": args.model if args.backend == "qwen" else None, "protocol_id": FIXTURE_PROTOCOL_ID}
+        number = store.enqueue(kind, payload, max_attempts=1, timeout_seconds=600 if args.mode == "baseline" else 300)
+        process(store, artifacts, worker_id="workload-cli", lease_seconds=30, task_ids=[number])
+        job = next(j for j in store.all() if j["id"] == number)
+        if job["state"] == "failed":
+            print(job["error"], file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"task": number, "state": job["state"], "measurement_status": (job["result"] or {}).get("status")}))
+        if (job["result"] or {}).get("status") == "correctness_failed":
+            sys.exit(2)
+    elif args.cmd == "director":
         from .director import Director, Limits
         try:
             director = Director(store, artifacts, args.campaign, Limits(

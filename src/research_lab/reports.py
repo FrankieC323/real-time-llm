@@ -37,6 +37,12 @@ def daily_report(jobs, day: date, hypotheses=()):
             lines.append("  - Local model planning/review only; not measured evidence")
         if job["kind"] == "experiment":
             lines.append(f"  - Registered paired experiment; raw evidence: ../tasks/task-{job['id']}.md")
+        if job["kind"] in ("numerical_baseline", "qwen_fixture"):
+            lines.append(f"  - Workload status: {result.get('status', 'unmeasured')}; raw evidence: ../tasks/task-{job['id']}.md")
+            medians = result.get("phase_medians_seconds")
+            if medians:
+                lines.append("  - Measured phase medians (seconds): " + json.dumps(medians, sort_keys=True))
+            lines.append("  - Historical six-hour figure: unverified context, excluded from comparisons")
         if job.get("error"):
             lines.append(f"  - Failure: {job['error']}")
     lines.extend(["", "## Active and queued tasks", ""])
