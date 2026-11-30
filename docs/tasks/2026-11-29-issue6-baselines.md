@@ -7,13 +7,16 @@ Objective: reconstruct the original Qwen matrix workflow when its source is
 available, and establish reproducible same-operation CPU/CUDA and end-to-end
 measurements without conflating them with the historical six-hour report.
 
-## Reconstruction status
+## Initial reconstruction request (superseded)
 
 Repository source/history and Issue #6 contain no original Qwen code or prompts.
 A source/model clarification was requested. `docs/workloads/historical-qwen-3b.json`
 records the user-reported shape/time separately from all unknown settings. The
 original workflow remains unreproduced; its bottleneck and comparable speedup
-are unknown. The controlled fixture is newly specified and explicitly separate.
+are unknown. The user clarified that reproduction is not required and must not
+block development. Revised Issue #6 prioritizes cuBLAS baselines, custom CUDA
+kernels, tiling/coalescing/thread organization and mixed precision toward embedded
+LLM inference. The separate Qwen fixture remains exploratory evidence only.
 
 ## Decisions and implementation
 
@@ -77,21 +80,56 @@ updated to this final run. A fresh clean v2 campaign supplies the final breakdow
 
 ## Final measured evidence
 
-The bounded campaign will be run from the clean implementation commit. Its raw
-jobs, telemetry, model responses, measured results and final CI links are recorded
-in the follow-up evidence commit and draft PR. No benchmark values are fabricated
-in advance.
+Accepted CPU/CUDA measurements cover 128/512/1024/2048/4096/8000 at clean commit
+4a00295a7b60bfa73664b18da6b3ae2a291b8e4c. All passed the declared full/sampled
+reference criteria, with identical float32 input hashes (seed 17), a separate first
+call, one warmup and three steady trials. Full table, raw phase/error details and
+equivalent-workload ratios: `../evidence/issue6-2026-11-29/summary.md` and `.json`.
+
+At 8000, CPU compute wall median was 38.9713333s; CUDA event median 0.170194946s.
+Prepared numerical pipelines were 39.8824508s CPU and 1.1361561s CUDA. The largest
+GPU pipeline stages were verification (0.3421111s) and serialization (0.2880609s),
+ahead of synchronized compute wall (0.1703083s). RNG/reference/backend setup are
+outside these declared pipeline timings. No historical/LLM speedup follows.
+
+At 8000, sampled relative errors were 3.31648e-7 CPU / 1.59488e-6 CUDA; projection
+residuals 3.30115e-7 / 1.59764e-6. Full-matrix errors remain null. Sample maximum
+absolute errors were 0.000156900 / 0.001455904. Torch peak allocated/reserved VRAM
+was 801554432 / 807403520 bytes. Across accepted tasks, maximum sampled GPU
+temperature was 64 C, power 49.87 W, board memory 2125 MiB, and worker peak RSS
+1967939584 bytes. Worker RSS excludes the external Ollama server; CPU thermal and
+energy counters remain unknown. All raw samples are retained.
+
+The exploratory 2x2 fixture was exact on CPU/CUDA. Qwen returned [[4,10],[-2,22]]
+instead of [[12,-2],[7,30]] on all four requests: relative error 0.56726245,
+maximum absolute error 12. First verified application time: 2.902141s; warm median:
+0.2204881s. Warm HTTP wall 0.219544s and server decode 0.180904s dominated. Its
+failed-quality output has no valid equivalent-result speed ratio. It is not a
+general model-quality result or the next research focus under revised Issue #6.
+
+Modern Standby (Kernel-Power 506/507 at 2026-11-30 00:09:07–00:20:51 UTC) expired
+one CPU job's lease. Fencing correctly rejected its late result; normal queue
+recovery marked job 11 failed. It is preserved separately and excluded from
+comparisons. One bounded 1200-second recovery pass used temporary idle-sleep
+prevention and a 600-second lease; jobs 12–16 committed. The sleep request was
+cleared in finally; no stale completion or job state was manually overwritten.
+
+Raw jobs/telemetry/model outputs: `final-v2.json.gz` and SHA256 manifest in
+`../evidence/issue6-2026-11-29/`. Separate artifacts preserve the rejected late
+attempt, power events, recovery state and original v1 pass. Original local DB and
+artifacts: `.research-lab/issue6-final-v2/`. All accepted results record a clean tree.
+CI passed both platforms: https://github.com/FrankieC323/real-time-llm/actions/runs/46326905352
+(Windows 61 tests in 35.050s; Ubuntu 61 in 6.964s, 2 Windows-only skips).
 
 ## Limitations and next tasks
 
-Original source/model/prompts/timing/accuracy definition remain required to finish
-historical reconstruction. The new fixture and baselines cannot establish its
+Historical source/model/prompts are not research prerequisites. These baselines do not establish its
 bottleneck or an improvement against six hours. Large outputs use sampled-row
 and projection checks; their full-matrix error fields remain null. RSS is actual
 process-lifetime peak; sampled GPU counters can miss transient peaks. CPU thermal
 and energy instrumentation, hard RSS limits and Jetson validation remain absent.
 No scheduling deployment, hardware power-mode change or generated execution.
 
-Next: obtain the original workload; freeze its precise input/output contract and
-adapter before claiming a comparable end-to-end result; use observed bottlenecks
-and correctness failures to choose the next falsifiable experiment.
+Next: implement naive and optimized CUDA kernels on a separate feature branch,
+compare with cuBLAS across sizes/precisions, and retain correctness gates. Later
+test representative inference operations on the confirmed Jetson hardware.

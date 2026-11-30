@@ -1,0 +1,7 @@
+{
+  "artifact": "rejected-late-attempt.json.gz",
+  "raw_sha256": "ca1d7e0569a01c7a9685723feb560ee6d297ca11af3b02d0eb07869a2f1839b3",
+  "compressed_sha256": "cd3550dfe680e40157d3bd07ded774e963b7ace29742f1eb4582beeb293fd21a",
+  "accepted": false,
+  "reason": "Returned after Modern Standby with an expired lease; excluded from comparisons"
+}

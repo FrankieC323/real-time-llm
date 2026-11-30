@@ -42,7 +42,7 @@ def daily_report(jobs, day: date, hypotheses=()):
             medians = result.get("phase_medians_seconds")
             if medians:
                 lines.append("  - Measured phase medians (seconds): " + json.dumps(medians, sort_keys=True))
-            lines.append("  - Historical Qwen reproduction/speedup: unavailable; these are separate controlled workloads")
+            lines.append("  - Historical six-hour figure: unverified context, excluded from comparisons")
         if job.get("error"):
             lines.append(f"  - Failure: {job['error']}")
     lines.extend(["", "## Active and queued tasks", ""])

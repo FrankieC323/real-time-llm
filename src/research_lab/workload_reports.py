@@ -51,7 +51,7 @@ def summarize(jobs):
                 continue
             comparison = compare_measurements(a,b)
             pairs.append({'first_task':first['id'],'second_task':second['id'],**comparison})
-    return {'historical_workload':{'status':'unreproduced_missing_original_source', 'speedup':None,
+    return {'historical_workload':{'status':'unverified_context_not_a_prerequisite', 'speedup':None,
                                   'dominant_bottleneck':None}, 'measurements':rows,'comparisons':pairs,
             'notes':['New controlled fixture and GEMM baselines only; no historical or Jetson inference.',
                      'Numerical comparisons use prepared-array pipeline latency, including verification; setup/RNG are separate.',
@@ -60,7 +60,7 @@ def summarize(jobs):
 
 def markdown(summary):
     lines = ['# Measured local workload evidence','',
-             'Historical Qwen workflow: **not reproduced**; its bottleneck and speedup are unknown.','',
+             'The six-hour Qwen figure is unverified context, excluded from comparisons and not a research prerequisite.','',
              '| Task | Workload | Backend | n | Status | Median application/pipeline (s) | Dominant measured phase |',
              '| --- | --- | --- | --- | --- | --- | --- |']
     for row in summary['measurements']:

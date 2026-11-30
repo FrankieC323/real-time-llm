@@ -1,9 +1,9 @@
 # Reproducible local workload measurements
 
-The historical Qwen 3B code/prompts have not been provided. Its exact model,
-representations, dtypes, accuracy criteria and timing boundaries remain unknown
-in `docs/workloads/historical-qwen-3b.json`. The following **new controlled
-workloads are not a reproduction** of that six-hour report.
+The research objective is CUDA numerical optimization toward efficient embedded
+LLM inference. The six-hour Qwen figure is unverified context, not a prerequisite
+or benchmark denominator. Unknown historical settings remain in
+`docs/workloads/historical-qwen-3b.json`; development does not wait for them.
 
 ## Protocols
 
@@ -113,6 +113,14 @@ an unrelated application from starting GPU work later. Continuous CPU thermal
 control and Jetson instrumentation are not implemented; numerical work is limited
 to one host thread, explicit memory caps and per-task timeouts.
 
-The historical workload remains blocked on original source, prompts, model and
-accuracy/timing definition. Jetson model/JetPack/power mode remain unconfirmed.
-No historical speedup or 30-second target claim is permitted from these fixtures.
+Next work implements and compares native CUDA kernels against cuBLAS; representative
+LLM inference is a later validation stage. Jetson model/JetPack/power mode remain
+unconfirmed. No historical speedup or 30-second target claim follows from these fixtures.
+
+Long runs require an awake host. This session encountered Modern Standby and
+preserved a lease-rejected late attempt. A bounded recovery temporarily used
+SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED), clearing the request
+in finally. It prevents idle sleep only; it does not alter the power plan or
+prevent deliberate user sleep. API contract:
+https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate .
+The standard runner requires an awake host; no permanent service was installed.

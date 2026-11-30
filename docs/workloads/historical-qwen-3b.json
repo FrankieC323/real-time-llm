@@ -1,6 +1,7 @@
 {
   "id": "historical-qwen-3b-8000-unverified",
-  "status": "missing_original_source",
+  "status": "unverified_historical_context_only",
+  "research_prerequisite": false,
   "reported_operation": "matrix multiplication",
   "reported_shape": [8000, 8000],
   "reported_elapsed_seconds_approximate": 21600,

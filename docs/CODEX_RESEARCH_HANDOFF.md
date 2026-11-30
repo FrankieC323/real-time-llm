@@ -144,10 +144,19 @@ versions. See `docs/tasks/2026-11-29-pr5-methodology.md`; 47 Windows tests passe
 
 `feature/qwen-workload-baselines` adds registered worker tasks for controlled
 same-semantics CPU/CUDA float32 matmul breakdowns and a small local Qwen numeric
-fixture. See `docs/WORKLOAD_BASELINES.md` and the Issue #6 task record. Original
-Qwen source/prompts/model/timing/accuracy remain unavailable: the historical
-workload is **not reproduced**, and no historical speedup is valid. Local hardware
+fixture. See `docs/WORKLOAD_BASELINES.md` and the Issue #6 task record. User-confirmed
+revised objective: optimize CUDA matrix operations toward efficient embedded LLM
+inference. Historical Qwen source is not required and must not block research;
+the six-hour anecdote is never a speedup denominator. Local hardware
 is an RTX 3060 Laptop GPU with 6 GiB VRAM and 31.70 GiB host RAM, not a verified
 Jetson. Optional local PyTorch 2.6.0+cu126 and qwen2.5:3b support the new fixtures.
 The harness records raw phases, numerical errors, actual resource counters and
 unknowns separately. Large-size verification is sampled, not full-element proof.
+
+Clean 4a00295 baseline evidence covers CPU/CUDA 128 through 8000, with 61 local
+tests and Windows/Ubuntu CI passing. At 8000, CUDA event median was 0.170195s and
+declared transfer/serialization/verification-inclusive pipeline 1.136156s. The
+evidence archive includes a Modern Standby/lease-rejected attempt and bounded
+awake recovery. Next feature implements naive/tiled/coalesced CUDA kernels and
+explicitly labeled mixed-precision comparisons against cuBLAS. No Jetson or LLM
+inference acceleration claim follows from standalone GEMM.
