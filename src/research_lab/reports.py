@@ -47,6 +47,10 @@ def daily_report(jobs, day: date, hypotheses=()):
             lines.append(f"  - Native CUDA status: {result.get('status','unmeasured')}; raw evidence: ../tasks/task-{job['id']}.md")
             for case in result.get("cases",[]):
                 lines.append(f"  - {case['name']}: median={case['median_seconds']:.9g}s p95={case['p95_seconds']:.9g}s; quality={case['quality_valid']}; same-dtype cuBLAS ratio={case['speed_ratio_vs_same_dtype_cublas']}")
+        if job["kind"] == "weight_quantization":
+            lines.append(f"  - Fixed weight-only GEMV: {result.get('status','unmeasured')}; evidence: ../tasks/task-{job['id']}.md")
+            for name,case in result.get('cases',{}).items():
+                lines.append(f"  - {name}: dequant+cuBLAS median={case['median_seconds']:.9g}s p95={case['p95_seconds']:.9g}s; implementation={case['implementation_passed']}; scientific quality={case['quality_passed']}; persistent bytes incl metadata={case['storage']['persistent_disk_bytes']}")
         if job.get("error"):
             lines.append(f"  - Failure: {job['error']}")
     lines.extend(["", "## Active and queued tasks", ""])

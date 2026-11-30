@@ -29,13 +29,13 @@ GROUP = 128
 SEED = 17
 REPEATS = 100
 WARMUPS = 10
-FORMATS = ('fp16', 'int8')  # INT4 is added only after measured INT8 validation.
+FORMATS = ('fp16', 'int8', 'int4')
 
 
 def validate(payload):
     if set(payload) != {'protocol_id', 'stage'} or payload['protocol_id'] != PROTOCOL_ID:
         raise ValueError('Closed, versioned quantization payload required')
-    if payload['stage'] != 'int8':
+    if payload['stage'] not in ('int8', 'int4'):
         raise ValueError('Unsupported quantization stage')
 
 
@@ -50,9 +50,33 @@ def digest(array):
     return hashlib.sha256(memoryview(np.ascontiguousarray(array)).cast('B')).hexdigest()
 
 
+def pack_int4(codes):
+    flat = np.asarray(codes).ravel()
+    if not np.issubdtype(flat.dtype, np.integer) or np.any(flat < -7) or np.any(flat > 7):
+        raise ValueError('Symmetric signed INT4 codes must be integers in [-7,7]')
+    nibbles = (flat.astype(np.uint8) & 15)
+    packed = nibbles[::2].copy()
+    packed[:len(flat)//2] |= nibbles[1::2] << 4
+    return packed
+
+
+def unpack_int4(packed, count):
+    if type(count) is not int or count < 0 or packed.dtype != np.uint8 or packed.ndim != 1 or len(packed) != (count+1)//2:
+        raise ValueError('Invalid packed INT4 length/dtype/count')
+    codes = np.empty(len(packed)*2, dtype=np.int8)
+    codes[::2] = packed & 15
+    codes[1::2] = packed >> 4
+    codes[codes >= 8] -= 16
+    return codes[:count]
+
+
+def quantize_codes(grouped, scales, limit):
+    return np.clip(np.rint(grouped / scales[:, None, :]), -limit, limit).astype(np.int8)
+
+
 def quantize(weights, bits):
-    if bits != 8:
-        raise ValueError('Only validated signed INT8 is registered')
+    if bits not in (8,4):
+        raise ValueError('Only signed INT8 and INT4 are registered')
     if weights.ndim != 2 or weights.shape[0] % GROUP or not np.isfinite(weights).all():
         raise ValueError('Finite K-by-N weights, K divisible by 128 required')
     # Groups run along K independently for each output column, not across columns.
@@ -60,14 +84,14 @@ def quantize(weights, bits):
     limit = (1 << (bits-1))-1
     scales = np.max(np.abs(grouped), axis=1) / np.float32(limit)
     scales[scales == 0] = 1  # Zero groups have exact zero codes, finite metadata.
-    codes = np.clip(np.rint(grouped / scales[:, None, :]), -limit, limit).astype(np.int8)
-    return codes.reshape(weights.shape).copy(), scales.astype('<f4')
+    codes = quantize_codes(grouped,scales,limit).reshape(weights.shape)
+    return (codes.copy() if bits==8 else pack_int4(codes)), scales.astype('<f4')
 
 
 def dequantize(packed, scales, shape, bits):
-    if bits != 8:
+    if bits not in (8,4):
         raise ValueError('Unsupported bit width')
-    codes = packed.reshape(shape)
+    codes = packed.reshape(shape) if bits==8 else unpack_int4(packed,math.prod(shape)).reshape(shape)
     return (codes.reshape(-1, GROUP, shape[1]).astype(np.float32) * scales[:, None, :]).reshape(shape).astype(np.float16)
 
 
@@ -90,7 +114,7 @@ def errors(actual, reference, threshold):
 def persist_arrays(name, packed, scales):
     meta = {'format': name, 'shape': [K,N], 'group_size': GROUP, 'group_axis': 0,
             'scale_dtype': 'little-endian-float32' if scales is not None else None,
-            'zero_points': None, 'packing': 'row-major', 'version': 1}
+            'zero_points': None, 'packing': 'two-complement-low-nibble-first' if name=='int4' else 'row-major', 'version': 1}
     header = json.dumps(meta, sort_keys=True, separators=(',', ':')).encode()
     key = digest(packed)
     root = Path('.research-lab/artifacts/quantized-weights')/key
@@ -109,6 +133,7 @@ def persist_arrays(name, packed, scales):
 
 def benchmark_quantization(payload):
     validate(payload)
+    formats = FORMATS if payload['stage']=='int4' else FORMATS[:2]
     with exclusive_resource('gpu'), exclusive_resource('cpu-experiment'):
         idle = require_idle_gpu()
         torch, backend = prepare_cuda()
@@ -123,7 +148,7 @@ def benchmark_quantization(payload):
                 a, w = inputs()
                 ref = a.astype(np.float64) @ w.astype(np.float64)
                 hosts = {}
-                for name in FORMATS:
+                for name in formats:
                     if name == 'fp16':
                         packed, scales, quant_seconds = w, None, None
                     else:
@@ -143,7 +168,7 @@ def benchmark_quantization(payload):
                 include = Path(next(iter(spec.submodule_search_locations)))/'include'
                 major, minor = torch.cuda.get_device_capability()
                 functions = {}
-                for name in FORMATS[1:]:
+                for name in formats[1:]:
                     start = time.perf_counter()
                     functions[name], info = compiler.compile(source, ['--std=c++11',
                         f'--gpu-architecture=compute_{major}{minor}', '--include-path='+str(include),
@@ -174,7 +199,7 @@ def benchmark_quantization(payload):
                             'keepalive': (da,dp,ds,dw,out), 'upload': upload_trial}
 
                 # Isolated per-treatment allocator peaks; other formats are NOT resident here.
-                for name in FORMATS:
+                for name in formats:
                     monitor.check(); torch.cuda.empty_cache(); torch.cuda.reset_peak_memory_stats()
                     before = torch.cuda.memory_allocated()
                     buffers = allocate(name)
@@ -195,17 +220,17 @@ def benchmark_quantization(payload):
                     torch.cuda.synchronize()
                 torch.cuda.empty_cache()
                 # All formats resident for interleaved trials; per-case memory above is isolated.
-                buffers = {name: allocate(name) for name in FORMATS}
+                buffers = {name: allocate(name) for name in formats}
                 for value in buffers.values():
                     for _ in range(WARMUPS): value['operation']()
                 torch.cuda.synchronize()
-                trials = {name: [] for name in FORMATS}; orders = []
+                trials = {name: [] for name in formats}; orders = []
                 rng = np.random.default_rng(SEED+1)
                 for _ in range(REPEATS):
-                    order = list(FORMATS); rng.shuffle(order); orders.append(order)
+                    order = list(formats); rng.shuffle(order); orders.append(order)
                     for name in order:
                         monitor.check(); trials[name].append(event_trial(torch,buffers[name]['operation']))
-                for name in FORMATS:
+                for name in formats:
                     out = buffers[name]['output'].cpu().numpy()
                     case = cases[name]
                     case['output_sha256'] = digest(out)
@@ -219,12 +244,14 @@ def benchmark_quantization(payload):
                     case['implementation_passed'] = case['gpu_dequant_exact_cpu_fp16'] and case['implementation_output_error']['passed']
                     case['quality_passed'] = case['weight_error_vs_original_fp16']['passed'] and case['output_error_vs_original_fp16_float64']['passed']
                 baseline = buffers['fp16']['output'].cpu().numpy()
-                for name in FORMATS:
+                for name in formats:
                     case=cases[name]
                     case['output_error_vs_fp16_cublas'] = errors(buffers[name]['output'].cpu().numpy(),baseline,.02)
-                    case['latency_ratio_fp16_over_candidate'] = cases['fp16']['median_seconds']/case['median_seconds']
+                    case['latency_ratio_fp16_over_candidate'] = (cases['fp16']['median_seconds']/case['median_seconds']
+                        if case['implementation_passed'] and cases['fp16']['implementation_passed'] else None)
+                    case['persistent_compression_ratio'] = cases['fp16']['storage']['persistent_disk_bytes']/case['storage']['persistent_disk_bytes']
                 # Diagnostic only, after primary timings: same dequant call timed alone.
-                for name in FORMATS[1:]:
+                for name in formats[1:]:
                     cases[name]['dequant_only_diagnostic_samples'] = [event_trial(torch,buffers[name]['dequant']) for _ in range(REPEATS)]
                 monitor.check()
             finally:

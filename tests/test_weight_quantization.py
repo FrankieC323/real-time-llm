@@ -4,11 +4,37 @@ from unittest.mock import patch
 
 import numpy as np
 
-from research_lab.weight_quantization import GROUP, PROTOCOL_ID, dequantize, errors, inputs, quantize, validate
+from research_lab.weight_quantization import GROUP, PROTOCOL_ID, dequantize, errors, inputs, pack_int4, unpack_int4, quantize, quantize_codes, validate
 from research_lab.__main__ import execute_bounded
 
 
 class QuantizationTests(unittest.TestCase):
+    def test_signed_int4_pack_unpack_even_odd_empty_extremes(self):
+        for values in ([],[-7],[-7,7],[-7,-1,0,1,7],list(range(-7,8))):
+            codes=np.array(values,dtype=np.int8)
+            packed=pack_int4(codes)
+            self.assertEqual(packed.nbytes,(len(values)+1)//2)
+            np.testing.assert_array_equal(unpack_int4(packed,len(values)),codes)
+            if len(values)%2: self.assertEqual(int(packed[-1])>>4,0)
+        np.testing.assert_array_equal(pack_int4(np.array([-7,7,-1,1],dtype=np.int8)),[0x79,0x1f])
+        for codes in (np.array([-8]),np.array([8]),np.array([1.5])):
+            with self.assertRaises(ValueError): pack_int4(codes)
+        with self.assertRaises(ValueError): unpack_int4(np.array([0],dtype=np.uint8),3)
+
+    def test_saturation_is_symmetric_at_both_widths(self):
+        values=np.array([[[-1000.,1000.,.5,1.5,-1.5]]],dtype=np.float32)
+        scales=np.ones((1,5),dtype=np.float32)
+        for limit in (7,127):
+            np.testing.assert_array_equal(quantize_codes(values,scales,limit),[[[-limit,limit,0,2,-2]]])
+
+    def test_int4_uses_same_groups_scales_and_dequantization_rule(self):
+        w=np.zeros((GROUP*2,3),dtype=np.float16)
+        w[0]=[7,-7,0];w[1]=[-7,7,0];w[GROUP]=[14,-14,0]
+        packed,scales=quantize(w,4)
+        self.assertEqual(packed.dtype,np.uint8)
+        self.assertEqual(packed.nbytes,w.size//2)
+        np.testing.assert_array_equal(scales,[[1,1,1],[2,2,1]])
+        np.testing.assert_array_equal(dequantize(packed,scales,w.shape,4),w)
     def test_extremes_zeros_rounding_and_group_axis(self):
         w = np.zeros((GROUP*2, 3), dtype=np.float16)
         w[0] = [127,-127,0]; w[1] = [-127,127,0]
@@ -54,6 +80,14 @@ class QuantizationGPUTests(unittest.TestCase):
             self.assertTrue(case['implementation_passed'])
             self.assertTrue(case['quality_passed'])
         self.assertEqual(result['cases']['int8']['storage']['packed_data_bytes'],4096**2)
+
+    def test_int4_same_fixed_workload_with_recorded_quality_failure(self):
+        with patch.dict(os.environ,{'RESEARCH_GPU_EXCLUSIVE':'1'}):
+            result=execute_bounded({'kind':'weight_quantization','payload':{'protocol_id':PROTOCOL_ID,'stage':'int4'}},120)
+        self.assertEqual(result['status'],'measured')
+        self.assertTrue(all(c['implementation_passed'] for c in result['cases'].values()))
+        self.assertEqual(result['cases']['int4']['storage']['packed_data_bytes'],4096**2//2)
+        self.assertFalse(result['cases']['int4']['quality_passed'])
 
 
 if __name__ == '__main__': unittest.main()

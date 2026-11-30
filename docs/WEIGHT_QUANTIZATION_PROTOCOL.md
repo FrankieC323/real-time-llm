@@ -53,5 +53,25 @@ reverted. No driver/TDR/power-setting changes, paid APIs or model-generated code
 Persist SQLite, attempt/task/daily logs, input hashes, compiler source/PTX hashes,
 driver/runtime and telemetry. Export compressed evidence plus SHA manifest.
 
-Stage 1 CPU checks: four tests passed, one local GPU test skipped (not yet run).
-No measured performance claim at this implementation checkpoint.
+Stage 1 clean source 93e4814: four CPU tests passed and the fixed local GPU run
+completed with exact CPU/GPU INT8 dequantization and all accuracy gates passed.
+Median FP16 0.213504 ms, INT8 0.542720 ms (including dequantization). Raw evidence
+is in `.research-lab/weight-quantization-int8`. Only then was INT4 implemented.
+INT4 CPU checks include signed nibble packing, odd counts, saturation, zeros,
+group-axis extremes and deterministic inputs. Seven CPU tests passed; two GPU
+tests require explicit local opt-in. Final GPU results are recorded separately.
+
+Reproduce stage 1 (CPU-only CI installs no Torch):
+
+```powershell
+$env:PYTHONPATH='src'
+.research-lab/venv-cuda/Scripts/python.exe scripts/run-weight-quantization.py --root .research-lab/new-int8 --stage int8 --allow-gpu --keep-awake
+.research-lab/venv-cuda/Scripts/python.exe scripts/run-weight-quantization.py --root .research-lab/new-int4 --stage int4 --validated-int8-root .research-lab/new-int8 --allow-gpu --keep-awake
+```
+
+Requires the local Torch/CUDA environment documented in Windows setup, with
+matching NVIDIA CUDA runtime headers for NVRTC. Roots must be new or completed
+identical campaigns; incomplete/failed campaigns stop for inspection. INT4
+runner requires successful persisted INT8 evidence. Stop/pause files are checked
+before starting the single bounded task; its timeout and telemetry bound it
+after launch. No permanent daemon or scheduler is enabled.
