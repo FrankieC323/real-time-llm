@@ -52,7 +52,7 @@ class NativeCUDA:
         if status:
             raise RuntimeError(f'{operation} failed with NVIDIA error {status}')
 
-    def compile(self, source, options):
+    def compile(self, source, options, entry='matmul'):
         # Internal API only. Public dispatch selects a fixed registry/source file.
         program=ct.c_void_p()
         self.check(self.compiler.nvrtcCreateProgram(ct.byref(program),source.encode(),b'matmul.cu',0,None,None),'create program')
@@ -70,7 +70,7 @@ class NativeCUDA:
             self.compiler.nvrtcDestroyProgram(ct.byref(program))
         module=ct.c_void_p();self.check(self.driver.cuModuleLoadData(ct.byref(module),ptx),'load module')
         self.modules.append(module)
-        function=ct.c_void_p();self.check(self.driver.cuModuleGetFunction(ct.byref(function),module,b'matmul'),'get kernel')
+        function=ct.c_void_p();self.check(self.driver.cuModuleGetFunction(ct.byref(function),module,entry.encode()),'get kernel')
         attributes={}
         for index,name in enumerate(('max_threads_per_block','shared_bytes','constant_bytes','local_bytes','registers_per_thread','ptx_version','binary_version')):
             value=ct.c_int();self.check(self.driver.cuFuncGetAttribute(ct.byref(value),index,function),'kernel attribute')
@@ -90,11 +90,15 @@ class NativeCUDA:
     def bind(self,function,grid,block,a,b,c,n):
         """Build scalar/pointer arguments outside measured dispatch intervals."""
         arguments=[ct.c_void_p(t.data_ptr()) for t in (a,b,c)]+[ct.c_int(n)]
-        pointers=(ct.c_void_p*4)(*[ct.cast(ct.byref(arg),ct.c_void_p) for arg in arguments])
+        return self.bind_arguments(function,grid,block,arguments,(a,b,c))
+
+    def bind_arguments(self,function,grid,block,arguments,keepalive=()):
+        """Internal trusted bindings only; retain tensors as well as scalar storage."""
+        pointers=(ct.c_void_p*len(arguments))(*[ct.cast(ct.byref(arg),ct.c_void_p) for arg in arguments])
         stream=ct.c_void_p(self.torch.cuda.current_stream().cuda_stream)
         def operation():
             # Keep the objects that pointers reference alive for the binding lifetime.
-            _=arguments
+            _=arguments,keepalive
             self.check(self.driver.cuLaunchKernel(function,*grid,*block,0,stream,pointers,None),'launch')
         return operation
 
