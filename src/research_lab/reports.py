@@ -43,6 +43,10 @@ def daily_report(jobs, day: date, hypotheses=()):
             if medians:
                 lines.append("  - Measured phase medians (seconds): " + json.dumps(medians, sort_keys=True))
             lines.append("  - Historical six-hour figure: unverified context, excluded from comparisons")
+        if job["kind"] == "cuda_kernel_experiment":
+            lines.append(f"  - Native CUDA status: {result.get('status','unmeasured')}; raw evidence: ../tasks/task-{job['id']}.md")
+            for case in result.get("cases",[]):
+                lines.append(f"  - {case['name']}: median={case['median_seconds']:.9g}s p95={case['p95_seconds']:.9g}s; quality={case['quality_valid']}; same-dtype cuBLAS ratio={case['speed_ratio_vs_same_dtype_cublas']}")
         if job.get("error"):
             lines.append(f"  - Failure: {job['error']}")
     lines.extend(["", "## Active and queued tasks", ""])

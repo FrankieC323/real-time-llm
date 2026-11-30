@@ -21,8 +21,8 @@ def main():
             return {k:normalize(v) for k,v in value.items()}
         if isinstance(value, list):
             return [normalize(v) for v in value]
-        if isinstance(value, str) and value.lower().startswith(workspace.lower()):
-            return '${WORKSPACE}' + value[len(workspace):].replace('\\','/')
+        if isinstance(value, str) and workspace in value:
+            return value.replace(workspace,'${WORKSPACE}')
         return value
     unmodified = json.dumps(jobs,indent=2,allow_nan=False).encode()
     raw = json.dumps(normalize(jobs),indent=2,allow_nan=False).encode()
@@ -36,7 +36,7 @@ def main():
                 'local_database':str(root/'lab.sqlite3').replace('\\','/'), 'job_count':len(jobs),
                 'source_commits':sorted({j['result']['provenance']['commit_sha'] for j in jobs if j.get('result')}),
                 'working_tree_dirty_values':sorted({j['result']['provenance']['working_tree_dirty'] for j in jobs if j.get('result')}),
-                'protocol_ids':sorted({j['result']['protocol']['id'] for j in jobs if j.get('result')}),
+                'protocol_ids':sorted({j['result'].get('protocol_id') or j['result'].get('protocol',{}).get('id','unknown') for j in jobs if j.get('result')}),
                 'statuses':{str(j['id']):(j.get('result') or {}).get('status',j['state']) for j in jobs}}
     output.with_suffix('.manifest.json').write_text(json.dumps(metadata,indent=2),encoding='utf-8')
     print(json.dumps(metadata,indent=2))
