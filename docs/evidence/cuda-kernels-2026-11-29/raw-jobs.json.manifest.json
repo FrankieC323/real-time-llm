@@ -1,0 +1,44 @@
+{
+  "artifact": "raw-jobs.json.gz",
+  "compressed_sha256": "a960fe66e156e28b744f7b7c4469e3e5a8b2c14f6121b4b1bf2c1f0048f51822",
+  "uncompressed_sha256": "ac8d794081b613db898f00959028aa3021f8dbdd2950728edb1e11af22b2c151",
+  "original_local_export_sha256": "16603bfca4c5f749a9ba4a238ae3bbd226b5dc45c2be6e3dc420b56a9c51a8a6",
+  "normalization": "Only workspace path prefixes replaced with ${WORKSPACE}; measurement values and raw model responses unchanged",
+  "local_database": ".research-lab/cuda-kernels-final/lab.sqlite3",
+  "job_count": 24,
+  "source_commits": [
+    "9536c8466c2e910d2dc050f91d76075ddee68521"
+  ],
+  "working_tree_dirty_values": [
+    false
+  ],
+  "protocol_ids": [
+    "native-matmul-v1"
+  ],
+  "statuses": {
+    "24": "measured",
+    "23": "measured",
+    "22": "measured",
+    "21": "measured",
+    "20": "measured",
+    "19": "measured",
+    "18": "measured",
+    "17": "measured",
+    "16": "measured",
+    "15": "measured",
+    "14": "measured",
+    "13": "measured",
+    "12": "measured",
+    "11": "measured",
+    "10": "measured",
+    "9": "measured",
+    "8": "measured",
+    "7": "measured",
+    "6": "measured",
+    "5": "measured",
+    "4": "measured",
+    "3": "measured",
+    "2": "measured",
+    "1": "measured"
+  }
+}

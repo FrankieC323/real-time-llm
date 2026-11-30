@@ -160,3 +160,24 @@ evidence archive includes a Modern Standby/lease-rejected attempt and bounded
 awake recovery. Next feature implements naive/tiled/coalesced CUDA kernels and
 explicitly labeled mixed-precision comparisons against cuBLAS. No Jetson or LLM
 inference acceleration claim follows from standalone GEMM.
+
+## Revised Issue #6: native CUDA research
+
+User explicitly superseded historical reproduction: CUDA optimization toward
+small/embedded LLM inference is the objective; unavailable Qwen code is not a
+prerequisite. PR #7 preserves measured CPU/cuBLAS baselines. Draft PR #8 on
+`feature/cuda-matmul-kernels-v1` adds trusted native CUDA naive/coalesced/shared
+tile/register-block implementations and precision-gated comparisons.
+
+Clean source 9536c84 produced 24 local GPU jobs/73 measured cases spanning
+128/512/1024/2048/4096/8000 and FP32/FP16/BF16/TF32-allowed policies. Custom
+kernels have conservative TDR limits (8000 library-only). All measured cases
+passed their declared full/sampled reference gates. At FP32 n=1024, register
+blocking was 13.0x faster than our strided naive implementation but still took
+1.095ms versus cuBLAS 0.495ms. At n=8000, library FP16/BF16 were 3.89x/4.45x
+strict FP32 with explicitly larger errors; this is a precision tradeoff, not
+an LLM/Jetson claim. See `docs/tasks/2026-11-29-cuda-kernels.md` and raw evidence.
+67 local tests included real odd-size CUDA validation; source CI passed Windows
+and Ubuntu with GPU tests explicitly skipped there. No unrestricted code or
+paid APIs enabled. Next: profiling and Tensor-Core-oriented kernels, then
+representative inference shapes/quality on confirmed hardware.

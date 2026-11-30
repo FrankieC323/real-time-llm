@@ -98,7 +98,8 @@ current campaign measures library policies only. GPU temperature ≥80 C or samp
 power >75 W stops at checkpoints. No risky TDR disabling or clock/power modification.
 
 This is a first research implementation. Hardware counters, broader input
-distributions, conditioning/cancellation stress, rectangular/decode shapes,+WMMA/CUTLASS and actual Jetson/LLM validation remain follow-up work.
+distributions, conditioning/cancellation stress, rectangular/decode shapes,
+WMMA/CUTLASS and actual Jetson/LLM validation remain follow-up work.
 
 Method references: [CUDA events and synchronization](https://docs.pytorch.org/docs/stable/notes/cuda.html),
 [NVIDIA NVRTC](https://docs.nvidia.com/cuda/nvrtc/index.html).

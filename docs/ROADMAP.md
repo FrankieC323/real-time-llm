@@ -15,6 +15,10 @@
 - Optional opt-in OpenAI Agents SDK alternative.
 - Windows PowerShell worker restart script and scheduled logon/daily task setup.
 - Unit tests and GitHub CI.
+- Measured desktop CPU/cuBLAS baselines and trusted native CUDA matrix kernels;
+  see `docs/WORKLOAD_BASELINES.md`, `docs/CUDA_KERNELS.md` and evidence/task records.
+- FP32/FP16 custom kernels and BF16/TF32-allowed library policies with explicit
+  error gates; no historical, Jetson or inference speedup denominator.
 - Opt-in local research director: persistent hypotheses, independent review calls,
   registered paired CPU experiments, evidence evaluation, budgets and restart recovery.
   See [DIRECTOR.md](DIRECTOR.md). No unrestricted code execution.
