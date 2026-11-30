@@ -1,0 +1,21 @@
+{
+  "artifact": "final.json.gz",
+  "compressed_sha256": "199c9ca1972c175c9e08cb54f3d13fb7a188bfc2466d7e379ac5de17da591b8d",
+  "uncompressed_sha256": "81d826cf073cda2b3ae04a1fae6bd5d2795dee1c74a82be1173024550b7feeec",
+  "original_local_export_sha256": "2885a0b002d85fb5671e111291b7888a4ede5e8898fa7d9f34849a4d1e963705",
+  "normalization": "Only workspace path prefixes replaced with ${WORKSPACE}; measurement values and raw model responses unchanged",
+  "local_database": ".research-lab/weight-quantization-final/lab.sqlite3",
+  "job_count": 1,
+  "source_commits": [
+    "641be36c679c94d3b89d2ec95b9c3343fe2139b2"
+  ],
+  "working_tree_dirty_values": [
+    false
+  ],
+  "protocol_ids": [
+    "weight-only-gemv-v1"
+  ],
+  "statuses": {
+    "1": "measured"
+  }
+}

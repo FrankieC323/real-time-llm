@@ -1,0 +1,16 @@
+[
+  {
+    "artifact": "tests.txt",
+    "original_local_path": ".research-lab/weight-quantization-tests-full.txt",
+    "original_sha256": "460ed2d22d36543668d416f55b84b460d06637b4b8219c009e9d9c27f526bba7",
+    "normalized_sha256": "460ed2d22d36543668d416f55b84b460d06637b4b8219c009e9d9c27f526bba7",
+    "normalization": "Workspace/user-profile path prefixes replaced, UTF-8 and newline normalization; test outcomes unchanged; original retained locally"
+  },
+  {
+    "artifact": "tests-sandbox-failure.txt",
+    "original_local_path": ".research-lab/weight-quantization-tests.txt",
+    "original_sha256": "0918fe260f3a27280fc380e3931c4a1aa5638a661a2bbd633eacaef5f0937fe5",
+    "normalized_sha256": "646f487d42908eacbf4f65fa860f1dfc5a6b8fa07cc6c32a8b1fb9fce5840844",
+    "normalization": "Workspace/user-profile path prefixes replaced, UTF-8 and newline normalization; test outcomes unchanged; original retained locally"
+  }
+]

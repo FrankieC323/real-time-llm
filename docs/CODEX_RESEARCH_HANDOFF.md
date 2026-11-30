@@ -181,3 +181,18 @@ an LLM/Jetson claim. See `docs/tasks/2026-11-29-cuda-kernels.md` and raw evidenc
 and Ubuntu with GPU tests explicitly skipped there. No unrestricted code or
 paid APIs enabled. Next: profiling and Tensor-Core-oriented kernels, then
 representative inference shapes/quality on confirmed hardware.
+
+## Issue #10: controlled weight quantization takes priority
+
+Issue #9 is deferred. The fixed 1x4096 @ 4096x4096 GEMV compares only FP16,
+INT8 then packed INT4, with FP16 activations/output and group size 128. Both
+quantized formats materialize FP16 then use identical cuBLAS; no graphs/fusion/
+tiling/tuning. INT8 source 93e4814 passed GPU correctness and quality before
+INT4 implementation. Final clean measured source 641be36: FP16/INT8/INT4 medians
+0.220672/0.547840/0.559104 ms including dequantization. INT8 quality passed;
+INT4 output error 11.6% fails the fixed 2% gate. Smaller persistent weights did
+not accelerate this path or reduce allocated peaks. All 76 local tests passed,
+including real GPU and Windows cleanup tests. See docs/tasks/2026-11-29-weight-quantization.md
+and its raw evidence/manifests. Recommend only INT8 dequantization placement
+(materialized versus on-the-fly) as the next variable; not implemented yet.
+Broader profiling/graphs/shape sweeps remain deferred; no model/Jetson speed claim.

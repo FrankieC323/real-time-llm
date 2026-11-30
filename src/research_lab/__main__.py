@@ -16,6 +16,9 @@ from .reports import task_report, daily_report, write
 
 
 def execute_task(task):
+    if task["kind"] == "weight_quantization":
+        from .weight_quantization import benchmark_quantization
+        return benchmark_quantization(task["payload"])
     if task["kind"] == "cuda_kernel_experiment":
         from .cuda_matmul import benchmark_kernels
         return benchmark_kernels(task["payload"])
@@ -78,7 +81,7 @@ def execute_bounded(task, timeout_seconds):
         "text": True,
         "cwd": str(Path.cwd()),
     }
-    if task["kind"] in ("director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture", "cuda_kernel_experiment"):
+    if task["kind"] in ("director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture", "cuda_kernel_experiment", "weight_quantization"):
         # Child imports NumPy only after these limits are installed. No API credentials
         # or paid-backend selection are inherited by director tasks.
         permitted = {"SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "USERPROFILE",

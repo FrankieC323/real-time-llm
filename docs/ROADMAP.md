@@ -56,3 +56,12 @@ python -m research_lab report
 Research jobs default to locally running Ollama. To opt in to a paid API,
 explicitly choose `RESEARCH_LLM_BACKEND=openai`, install `.[agents]`,
 and securely provide `OPENAI_API_KEY`. Never commit credentials.
+
+## Current research priority: Issue #10
+
+Controlled FP16/INT8/INT4 weight-only fixed GEMV experiment completed on the local
+RTX 3060 Laptop; see [task evidence](tasks/2026-11-29-weight-quantization.md).
+Issue #9 is deferred. INT8 passes fixed quality gates; INT4 fails quality despite
+correct packing/dequantization. Both materialize-FP16 quantized paths are slower
+than FP16 and require a dense workspace. Next proposed single variable is INT8
+dequantization placement; no next experiment or broad tuning implemented.
