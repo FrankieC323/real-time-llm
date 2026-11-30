@@ -7,16 +7,22 @@ workloads are not a reproduction** of that six-hour report.
 
 ## Protocols
 
-`dense-matmul-breakdown-f32-v1` computes the complete dense float32 `C=A@B`
+`dense-matmul-breakdown-f32-v2` computes the complete dense float32 `C=A@B`
 (alpha=1, beta=0), with seeded standard-normal PCG64 inputs. CPU NumPy/BLAS and
 CUDA PyTorch/cuBLAS receive identical inputs, verified by SHA256. One numerical
 CPU thread is used and TF32 is disabled. Output is a complete float32 matrix;
 NPY serialization is streamed to a SHA256 sink to measure serialization without
 retaining large outputs. The raw trials preserve output digests/byte counts.
 
-Every task records a first call separately, three complete-pipeline warmups, and
+Every task records a first call separately, one complete-pipeline warmup, and
 3–10 measured repeats. Stages are host input-copy/marshalling, output allocation,
 H2D, preallocated compute, D2H, complete output serialization and correctness.
+All host-output and GPU input/output buffers are allocated before transfer timing.
+H2D/D2H measure blocking copy API wall time on those preallocated buffers, including
+dispatch/synchronization rather than pure PCIe link time. The earlier v1 pass
+used allocating Tensor.to()/cpu() calls inside its transfer stages and three
+warmups. Its archived data stays v1 and is not pooled with v2. Payloads explicitly
+name the protocol; queued old protocols are rejected by the updated runner.
 CPU compute is BLAS API wall time; CUDA records both CUDA-event compute time and
 synchronized host wall time. Events do not include transfers or allocations.
 Prepared-array pipeline latency includes all declared stages, while RNG,
@@ -35,7 +41,7 @@ error and projection residual must be finite and ≤1e-4. This precision-specifi
 acceptance threshold is a new baseline criterion, not an assertion about the
 unknown historical workload. No singular-matrix inverse is attempted.
 
-`controlled-qwen-numeric-fixture-v1` reads the exact bytes of
+`controlled-qwen-numeric-fixture-v2` reads the exact bytes of
 `fixtures/matmul-2x2-v1.json`, computes a complete product and emits complete
 canonical numeric JSON. CPU, CUDA and local `qwen2.5:3b` use the **same matrices
 and output requirement**. Qwen generates four numbers, never source code or

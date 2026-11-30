@@ -44,6 +44,13 @@ class WorkloadTests(unittest.TestCase):
         budget = memory_preflight(8000, 6144, available=16*2**30, cuda_free=5*2**30)
         self.assertGreater(budget['estimated_host_bytes'], 0)
 
+    def test_retired_timing_protocol_cannot_run_as_new_protocol(self):
+        from research_lab.workloads import baseline
+        payload = {'size':128,'device':'cpu','seed':17,'repeat':3,'memory_mb':256,
+                   'protocol_id':'dense-matmul-breakdown-f32-v1'}
+        with self.assertRaisesRegex(ValueError,'Invalid numerical baseline payload'):
+            baseline(payload)
+
     def test_thermal_and_power_guards(self):
         for values in ({'temperature.gpu': 80}, {'power.draw': 76}):
             with self.assertRaises(RuntimeError):
@@ -102,7 +109,9 @@ class WorkloadTests(unittest.TestCase):
         memory = host_memory()
         self.assertGreater(memory['available_bytes'], 0)
         self.assertGreater(memory['rss_bytes'], 0)
-        self.assertGreaterEqual(memory['process_lifetime_peak_rss_bytes'],memory['rss_bytes'])
+        # Linux VmRSS and getrusage are separate counters/snapshots; preserve
+        # reported values instead of imposing a cross-counter ordering invariant.
+        self.assertGreater(memory['process_lifetime_peak_rss_bytes'],0)
 
     def test_comparison_refuses_wrong_results_and_different_inputs(self):
         measured = {'status':'measured','protocol':BASELINE_PROTOCOL,
@@ -131,7 +140,7 @@ class WorkloadTests(unittest.TestCase):
         self.assertIn('correctness_failed',markdown(summary))
 
     def test_real_bounded_cpu_workload_uses_queue_worker_contract(self):
-        payload = {'size':128,'device':'cpu','seed':17,'repeat':3,'memory_mb':256}
+        payload = {'size':128,'device':'cpu','seed':17,'repeat':3,'memory_mb':256,'protocol_id':BASELINE_PROTOCOL['id']}
         result = execute_bounded({'kind':'numerical_baseline','payload':payload},30)
         self.assertEqual(result['status'],'measured')
         self.assertEqual(len(result['trials']),3)

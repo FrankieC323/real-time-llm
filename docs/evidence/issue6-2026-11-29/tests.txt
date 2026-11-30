@@ -56,11 +56,12 @@ test_npy_serialization_hash_is_reproducible_and_covers_full_output (test_workloa
 test_preflight_blocks_before_allocating_large_matrices (test_workloads.WorkloadTests.test_preflight_blocks_before_allocating_large_matrices) ... ok
 test_real_bounded_cpu_workload_uses_queue_worker_contract (test_workloads.WorkloadTests.test_real_bounded_cpu_workload_uses_queue_worker_contract) ... ok
 test_report_keeps_wrong_model_answer_and_historical_unknowns (test_workloads.WorkloadTests.test_report_keeps_wrong_model_answer_and_historical_unknowns) ... ok
+test_retired_timing_protocol_cannot_run_as_new_protocol (test_workloads.WorkloadTests.test_retired_timing_protocol_cannot_run_as_new_protocol) ... ok
 test_sampled_reference_does_not_claim_full_matrix_errors (test_workloads.WorkloadTests.test_sampled_reference_does_not_claim_full_matrix_errors) ... ok
 test_thermal_and_power_guards (test_workloads.WorkloadTests.test_thermal_and_power_guards) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 16.430s
+Ran 61 tests in 11.995s
 
 OK
 Task 1: completed

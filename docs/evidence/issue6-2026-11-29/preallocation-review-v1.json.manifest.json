@@ -1,0 +1,36 @@
+{
+  "artifact": "preallocation-review-v1.json.gz",
+  "compressed_sha256": "9eda9f147acfced56f5e79fbd5e81480cc77ec24f3e96a31182f5a8830c684a9",
+  "uncompressed_sha256": "44d6687a93a1cc592f5e39dacf03df20101b6e1539fe935e8b99a0b4496da36a",
+  "original_local_export_sha256": "44d6687a93a1cc592f5e39dacf03df20101b6e1539fe935e8b99a0b4496da36a",
+  "normalization": "Only workspace path prefixes replaced with ${WORKSPACE}; measurement values and raw model responses unchanged",
+  "local_database": ".research-lab/issue6-final/lab.sqlite3",
+  "job_count": 15,
+  "source_commits": [
+    "c7667068802aaa5d40541e5627cac4e4f24fcde5"
+  ],
+  "working_tree_dirty_values": [
+    false
+  ],
+  "protocol_ids": [
+    "controlled-qwen-numeric-fixture-v1",
+    "dense-matmul-breakdown-f32-v1"
+  ],
+  "statuses": {
+    "15": "correctness_failed",
+    "14": "measured",
+    "13": "measured",
+    "12": "measured",
+    "11": "measured",
+    "10": "measured",
+    "9": "measured",
+    "8": "measured",
+    "7": "measured",
+    "6": "measured",
+    "5": "measured",
+    "4": "measured",
+    "3": "measured",
+    "2": "measured",
+    "1": "measured"
+  }
+}

@@ -15,11 +15,12 @@ from research_lab.__main__ import process
 from research_lab.store import Store
 from research_lab.reports import write, daily_report
 from research_lab.workload_reports import summarize, markdown
+from research_lab.workloads import BASELINE_PROTOCOL, FIXTURE_PROTOCOL_ID
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--root', default='.research-lab/issue6-final')
+    parser.add_argument('--root', default='.research-lab/issue6-final-v2')
     parser.add_argument('--max-size', type=int, choices=[128,512,1024,2048,4096,8000], default=1024)
     parser.add_argument('--runtime-seconds', type=int, default=1200)
     parser.add_argument('--allow-gpu', action='store_true', required=True)
@@ -30,7 +31,8 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     state_path = root/'campaign.json'
     now = datetime.now(timezone.utc)
-    config = {'max_size':args.max_size,'runtime_seconds':args.runtime_seconds}
+    config = {'max_size':args.max_size,'runtime_seconds':args.runtime_seconds,
+              'numerical_protocol':BASELINE_PROTOCOL['id'],'fixture_protocol':FIXTURE_PROTOCOL_ID}
     if state_path.exists():
         campaign = json.loads(state_path.read_text())
         if campaign['config'] != config:
@@ -46,10 +48,11 @@ def main():
         if size > args.max_size:
             break
         for device in ('cpu','cuda'):
-            tasks.append(('numerical_baseline',{'size':size,'device':device,'seed':17,'repeat':3,'memory_mb':6144},600))
+            tasks.append(('numerical_baseline',{'size':size,'device':device,'seed':17,'repeat':3,'memory_mb':6144,
+                          'protocol_id':BASELINE_PROTOCOL['id']},600))
     for backend in ('cpu','cuda','qwen'):
         tasks.append(('qwen_fixture',{'fixture':'fixtures/matmul-2x2-v1.json','backend':backend,
-                      'repeat':3,'model':'qwen2.5:3b' if backend=='qwen' else None},300))
+                      'repeat':3,'model':'qwen2.5:3b' if backend=='qwen' else None,'protocol_id':FIXTURE_PROTOCOL_ID},300))
     try:
         for kind,payload,timeout in tasks:
             key = 'issue6:' + hashlib.sha256(json.dumps([kind,payload],sort_keys=True).encode()).hexdigest()

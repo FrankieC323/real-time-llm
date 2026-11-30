@@ -240,6 +240,7 @@ def main():
     store = Store(args.db)
     artifacts = Path(args.artifacts)
     if args.cmd == "workload":
+        from .workloads import BASELINE_PROTOCOL, FIXTURE_PROTOCOL_ID
         if args.backend == "qwen" and args.mode != "fixture":
             parser.error("Qwen output generation is bounded to the small fixture")
         if args.backend in ("cuda", "qwen"):
@@ -249,11 +250,13 @@ def main():
         if args.mode == "baseline":
             kind = "numerical_baseline"
             payload = {"size": args.size, "device": args.backend, "seed": args.seed,
-                       "repeat": args.repeat, "memory_mb": args.memory_mb}
+                       "repeat": args.repeat, "memory_mb": args.memory_mb, "protocol_id": BASELINE_PROTOCOL["id"]}
         else:
             kind = "qwen_fixture"
-            payload = {"fixture": str(Path(args.fixture).resolve()), "backend": args.backend,
-                       "repeat": args.repeat, "model": args.model if args.backend == "qwen" else None}
+            fixture_path = Path(args.fixture).resolve()
+            payload = {"fixture": str(fixture_path.relative_to(Path.cwd())) if fixture_path.is_relative_to(Path.cwd()) else str(fixture_path),
+                       "backend": args.backend, "repeat": args.repeat,
+                       "model": args.model if args.backend == "qwen" else None, "protocol_id": FIXTURE_PROTOCOL_ID}
         number = store.enqueue(kind, payload, max_attempts=1, timeout_seconds=600 if args.mode == "baseline" else 300)
         process(store, artifacts, worker_id="workload-cli", lease_seconds=30, task_ids=[number])
         job = next(j for j in store.all() if j["id"] == number)

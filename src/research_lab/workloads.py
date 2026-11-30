@@ -21,10 +21,14 @@ from .resources import exclusive_resource
 from .telemetry import Monitor, check_limits, gpu_snapshot, host_memory
 
 SIZES = (128, 512, 1024, 2048, 4096, 8000)
+FIXTURE_PROTOCOL_ID = "controlled-qwen-numeric-fixture-v2"
 BASELINE_PROTOCOL = {
-    "id": "dense-matmul-breakdown-f32-v1", "operation": "C=A@B; alpha=1 beta=0",
+    "id": "dense-matmul-breakdown-f32-v2", "operation": "C=A@B; alpha=1 beta=0",
     "dtype": "float32", "distribution": "numpy.default_rng(PCG64).standard_normal",
-    "cpu_threads": 1, "tf32": False, "warmups": 3,
+    "cpu_threads": 1, "tf32": False, "warmups": 1,
+    "allocation_scope": "host output and all GPU input/output tensors before any transfer",
+    "h2d_scope": "blocking copy API into preallocated device input buffers; includes dispatch",
+    "d2h_scope": "blocking copy API into preallocated host output; includes dispatch",
     "output": "complete float32 matrix, NPY serialization hashed without retaining output bytes",
     "trial_scope": "prepared input copy, allocation, transfers, synchronized compute, output serialization and correctness; excludes RNG/reference/backend setup",
     "cpu_compute_scope": "preallocated NumPy matmul API wall time",
@@ -171,24 +175,30 @@ def numerical_trial(a, b, reference, torch=None):
     aa, bb = a.copy(), b.copy()
     phases = {"input_copy_marshalling_seconds": time.perf_counter()-start}
     stamp = time.perf_counter()
-    output = np.empty_like(a) if torch is None else torch.empty(a.shape, dtype=torch.float32, device="cuda")
-    phases["output_allocation_seconds"] = time.perf_counter()-stamp
+    output = np.empty_like(a)
+    if torch is not None:
+        ta, tb = [torch.empty(a.shape, dtype=torch.float32, device="cuda") for _ in range(2)]
+        device_output = torch.empty(a.shape, dtype=torch.float32, device="cuda")
+        host_output = torch.from_numpy(output)
+    phases["array_allocation_seconds"] = time.perf_counter()-stamp
     phases["h2d_seconds"], phases["d2h_seconds"], phases["cuda_event_seconds"] = None, None, None
     if torch is not None:
         stamp = time.perf_counter()
-        ta, tb = torch.from_numpy(aa).to("cuda"), torch.from_numpy(bb).to("cuda")
+        ta.copy_(torch.from_numpy(aa))
+        tb.copy_(torch.from_numpy(bb))
         torch.cuda.synchronize()
         phases["h2d_seconds"] = time.perf_counter()-stamp
         begin, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
         stamp = time.perf_counter()
         begin.record()
-        torch.mm(ta, tb, out=output)
+        torch.mm(ta, tb, out=device_output)
         end.record()
         torch.cuda.synchronize()
         phases["compute_wall_seconds"] = time.perf_counter()-stamp
         phases["cuda_event_seconds"] = begin.elapsed_time(end)/1000
         stamp = time.perf_counter()
-        output = output.cpu().numpy()
+        host_output.copy_(device_output)
+        torch.cuda.synchronize()
         phases["d2h_seconds"] = time.perf_counter()-stamp
     else:
         stamp = time.perf_counter()
@@ -205,7 +215,7 @@ def numerical_trial(a, b, reference, torch=None):
 
 
 def baseline(payload):
-    if set(payload) != {"size", "device", "seed", "repeat", "memory_mb"}:
+    if set(payload) != {"size", "device", "seed", "repeat", "memory_mb", "protocol_id"} or payload.get("protocol_id") != BASELINE_PROTOCOL["id"]:
         raise ValueError("Invalid numerical baseline payload")
     size, device, seed, repeat, memory_mb = (payload[k] for k in ("size", "device", "seed", "repeat", "memory_mb"))
     if type(size) is not int or size not in SIZES or device not in ("cpu", "cuda"):
@@ -329,23 +339,29 @@ def fixture_trial(path, backend, *, model=None, torch=None, keep_alive=120):
         phases["model_output_parse_seconds"] = time.perf_counter()-stamp
     else:
         stamp = time.perf_counter()
-        output = np.empty_like(a) if torch is None else torch.empty(a.shape, dtype=torch.float32, device="cuda")
-        phases["output_allocation_seconds"] = time.perf_counter()-stamp
+        output = np.empty_like(a)
+        if torch:
+            aa,bb = [torch.empty(a.shape,dtype=torch.float32,device="cuda") for _ in range(2)]
+            device_output = torch.empty(a.shape,dtype=torch.float32,device="cuda")
+            host_output = torch.from_numpy(output)
+        phases["array_allocation_seconds"] = time.perf_counter()-stamp
         if torch:
             stamp = time.perf_counter()
-            aa, bb = torch.from_numpy(a).to("cuda"), torch.from_numpy(b).to("cuda")
+            aa.copy_(torch.from_numpy(a))
+            bb.copy_(torch.from_numpy(b))
             torch.cuda.synchronize()
             phases["h2d_seconds"] = time.perf_counter()-stamp
         stamp = time.perf_counter()
         if torch:
-            torch.mm(aa, bb, out=output)
+            torch.mm(aa, bb, out=device_output)
             torch.cuda.synchronize()
         else:
             np.matmul(a,b,out=output)
         phases["compute_wall_seconds"] = time.perf_counter()-stamp
         if torch:
             stamp = time.perf_counter()
-            output = output.cpu().numpy()
+            host_output.copy_(device_output)
+            torch.cuda.synchronize()
             phases["d2h_seconds"] = time.perf_counter()-stamp
         parse_error = None
     stamp = time.perf_counter()
@@ -367,7 +383,7 @@ def fixture_trial(path, backend, *, model=None, torch=None, keep_alive=120):
 
 
 def controlled_fixture(payload):
-    if set(payload) != {"fixture", "backend", "repeat", "model"}:
+    if set(payload) != {"fixture", "backend", "repeat", "model", "protocol_id"} or payload.get("protocol_id") != FIXTURE_PROTOCOL_ID:
         raise ValueError("Invalid controlled fixture payload")
     path, backend, repeat, model = (payload[k] for k in ("fixture", "backend", "repeat", "model"))
     if backend not in ("cpu", "cuda", "qwen"):
@@ -394,7 +410,7 @@ def controlled_fixture(payload):
         monitor.check()
         keys = trials[0]["phases"]
         medians = {k: statistics.median(t["phases"][k] for t in trials) for k in keys}
-        return {"protocol": {"id": "controlled-qwen-numeric-fixture-v1", "operation": "complete C=A@B",
+        return {"protocol": {"id": FIXTURE_PROTOCOL_ID, "operation": "complete C=A@B",
                     "dtype": "float32", "fixture_id": fixture["id"], "llm_role": "generate numeric result, never code",
                     "scope": "application input file parsing through complete canonical JSON output; verification timed separately and also included in verified end-to-end",
                     "original_workload_reproduced": False, "repeat": repeat,

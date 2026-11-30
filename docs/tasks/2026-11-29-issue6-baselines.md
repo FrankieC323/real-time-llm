@@ -52,6 +52,29 @@ memory/thermal guards, wrong model answers, comparison rejection, and a real
 bounded CPU workload subprocess. Development CUDA/fixture smoke also ran locally;
 development-tree numbers are excluded from final performance conclusions.
 
+### Allocation/transfer review and cross-platform test correction
+
+The complete first clean campaign ran at c766706. Its v1 high-level `.to()`/`.cpu()`
+transfer stages also included input/output allocation. Those actual results are
+preserved in `../evidence/issue6-2026-11-29/preallocation-review-v1.json.gz` and its
+SHA256 manifest; every result records a clean tree. They are not silently relabeled.
+
+Active numerical/fixture timing protocols are v2. Host-output and all GPU buffers
+are now allocated before H2D/D2H timing; transfers use blocking copies into those
+preallocated buffers, including API dispatch/synchronization. The numerical v2
+has one complete warmup (plus separately recorded first call and three steady
+repeats) to bound the 8000-size replication cost. Payload/campaign protocol IDs
+prevent old jobs from silently running a new protocol. V1/v2 are not pooled.
+
+The initial Linux CI run failed an overly strong assertion comparing independently
+sampled `/proc` RSS and getrusage peak RSS counters; Windows was matrix-cancelled:
+https://github.com/FrankieC323/real-time-llm/actions/runs/46326040440 . Reported
+counter values were retained, and the test now verifies both counters are measured
+without imposing an ordering across APIs/snapshots. No memory values were changed
+to make a test pass. Final local validation: **61 tests passed in 11.995s**, and
+real CUDA v2 numerical/fixture smokes passed. The exact test-output link above is
+updated to this final run. A fresh clean v2 campaign supplies the final breakdown.
+
 ## Final measured evidence
 
 The bounded campaign will be run from the clean implementation commit. Its raw
