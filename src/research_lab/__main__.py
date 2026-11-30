@@ -16,6 +16,9 @@ from .reports import task_report, daily_report, write
 
 
 def execute_task(task):
+    if task["kind"] == "cuda_kernel_experiment":
+        from .cuda_matmul import benchmark_kernels
+        return benchmark_kernels(task["payload"])
     if task["kind"] in ("numerical_baseline", "qwen_fixture"):
         from .workloads import execute_workload
         return execute_workload(task["kind"], task["payload"])
@@ -75,7 +78,7 @@ def execute_bounded(task, timeout_seconds):
         "text": True,
         "cwd": str(Path.cwd()),
     }
-    if task["kind"] in ("director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture"):
+    if task["kind"] in ("director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture", "cuda_kernel_experiment"):
         # Child imports NumPy only after these limits are installed. No API credentials
         # or paid-backend selection are inherited by director tasks.
         permitted = {"SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "USERPROFILE",
@@ -88,6 +91,8 @@ def execute_bounded(task, timeout_seconds):
                     "VECLIB_MAXIMUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1",
                     "RESEARCH_LLM_BACKEND": "ollama", "NVIDIA_TF32_OVERRIDE": "0",
                     "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
+        if task["kind"] == "cuda_kernel_experiment" and task["payload"].get("dtype") == "tf32_allowed":
+            env.pop("NVIDIA_TF32_OVERRIDE", None)
         try:
             env["RESEARCH_COMMIT_SHA"] = subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], text=True, timeout=5).strip()
@@ -225,6 +230,11 @@ def main():
     q.add_argument("--fixture", default="fixtures/matmul-2x2-v1.json")
     q.add_argument("--model", default="qwen2.5:3b")
     q.add_argument("--allow-gpu", action="store_true", help="Assert unrelated GPU workloads are stopped")
+    k = cmd.add_parser("cuda-kernels", help="Registered native CUDA kernels versus same-dtype cuBLAS")
+    k.add_argument("--size", type=int, default=128)
+    k.add_argument("--dtype", choices=["fp32","fp16","bf16","tf32_allowed"], default="fp32")
+    k.add_argument("--repeat", type=int, default=7)
+    k.add_argument("--allow-gpu", action="store_true", required=True)
     args = parser.parse_args()
     if args.cmd == "_execute_task":
         try:
@@ -239,7 +249,21 @@ def main():
         return
     store = Store(args.db)
     artifacts = Path(args.artifacts)
-    if args.cmd == "workload":
+    if args.cmd == "cuda-kernels":
+        from .cuda_matmul import PROTOCOL_ID,validate
+        payload={"size":args.size,"dtype":args.dtype,"repeat":args.repeat,"seed":17,"protocol_id":PROTOCOL_ID}
+        try:
+            validate(payload)
+        except ValueError as exc:
+            parser.error(str(exc))
+        os.environ["RESEARCH_GPU_EXCLUSIVE"]="1"
+        number=store.enqueue("cuda_kernel_experiment",payload,max_attempts=1,timeout_seconds=120)
+        process(store,artifacts,worker_id="cuda-kernel-cli",lease_seconds=120,task_ids=[number])
+        job=next(j for j in store.all() if j["id"]==number)
+        print(json.dumps({"task":number,"state":job["state"],"error":job["error"],"status":(job["result"] or {}).get("status")}))
+        if job["state"]!="completed":sys.exit(1)
+        if job["result"]["status"]!="measured":sys.exit(2)
+    elif args.cmd == "workload":
         from .workloads import BASELINE_PROTOCOL, FIXTURE_PROTOCOL_ID
         if args.backend == "qwen" and args.mode != "fixture":
             parser.error("Qwen output generation is bounded to the small fixture")

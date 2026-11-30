@@ -4,7 +4,8 @@ This file is the persistent bridge between research discussions in ChatGPT and i
 
 ## Mission and research priorities
 - Build a reproducible, local-first autonomous research lab for efficient numerical operations and LLM computation on constrained NVIDIA Jetson hardware.
-- Investigate matrix addition, multiplication, trace, inverse (when valid), transpose, and possible representation/approximation techniques. The specific research goal includes an *unverified* historical report of ~6 hours for an LLM-mediated 8000x8000 multiplication and an aspirational <30-second target. **Validate the original workload, accuracy definition, and baseline before claiming speedups.**
+- Use CUDA matrix operations as a manageable research problem toward faster, efficient LLM inference on small/embedded machines. Establish strong cuBLAS baselines, implement and test native kernels, and investigate tiling, shared memory, coalescing, thread organization and explicit mixed-precision tradeoffs. Addition/trace/transpose and inverse (only when valid) are separately scoped operations.
+- The historical ~6-hour Qwen/8000x8000 report is unverified context, **not a benchmark denominator or research prerequisite**. Do not wait for the unavailable original implementation. Claim ratios only against actually measured, compatible workloads/precision and retain numerical-quality gates; standalone GEMM gains do not establish LLM or Jetson gains.
 - Prioritize scientifically testable hypotheses over speculative performance promises.
 - User prefers minimal intervention: automate routine research, code changes on isolated branches, correctness tests, tuning, benchmark collection, failure analysis, and reports. Escalate genuine goal ambiguity, important scientific tradeoffs, expenses, irreversible changes, and safety/security concerns.
 
@@ -26,7 +27,7 @@ This file is the persistent bridge between research discussions in ChatGPT and i
 
 ## Current implementation status (verify against live Git!)
 - Draft PR #1 contains Python SQLite queue, CPU/optional CUDA matmul microbenchmark, optional local Ollama hypothesis proposer/reviewer, task/daily Markdown reports, tests, CI, and Windows scheduling scripts.
-- The prior CI run passed, but **local Windows scheduling, actual GPU results, Jetson tests, long-lived agents, code-writing agents, automatic task creation, and automatic reporting to ChatGPT are not yet validated/deployed.**
+- Desktop CPU/CUDA baselines and native-kernel evidence are in draft PRs #7/#8; see their task records and exact measured commits. **Windows scheduling, Jetson tests, long-lived agents, code-writing agents and automatic reporting to ChatGPT remain unvalidated/deployed.** The opt-in bounded director can create registered tasks; it does not imply autonomous coding or continuous operation.
 - First tracked autonomous-coding milestone: GitHub issue #2.
 - No agent should represent a research proposal as a tested hypothesis or imply that the system already runs unattended 24/7.
 

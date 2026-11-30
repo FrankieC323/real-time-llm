@@ -14,3 +14,6 @@ gpu = ["torch>=2.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+research_lab = ["kernels/*.cu"]

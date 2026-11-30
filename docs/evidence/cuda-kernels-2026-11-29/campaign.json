@@ -1,0 +1,10 @@
+{
+  "config": {
+    "max_size": 8000,
+    "repeat": 10,
+    "protocol_id": "native-matmul-v1"
+  },
+  "started_at": "2026-11-30T00:51:03.678351+00:00",
+  "deadline": "2026-11-30T01:11:03.678351+00:00",
+  "keep_awake_requested": true
+}

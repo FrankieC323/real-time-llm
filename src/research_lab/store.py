@@ -78,7 +78,7 @@ class Store:
         return conn
 
     def enqueue(self, kind, payload, *, max_attempts=1, timeout_seconds=300, dedupe_key=None):
-        if kind not in ("benchmark", "research", "director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture"):
+        if kind not in ("benchmark", "research", "director_plan", "director_review", "experiment", "numerical_baseline", "qwen_fixture", "cuda_kernel_experiment"):
             raise ValueError("Unsupported task type")
         if not 1 <= max_attempts <= 5:
             raise ValueError("max_attempts must be 1-5")
