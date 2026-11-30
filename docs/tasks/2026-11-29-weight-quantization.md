@@ -1,5 +1,7 @@
 # Issue #10: controlled weight-only quantization
 
+Review: [draft PR #11](https://github.com/FrankieC323/real-time-llm/pull/11).
+
 Branch `feature/weight-quantization-v1`, stacked on draft PR #8. Issue #9 is
 deferred. Session Nov 29 America/New_York; raw timestamps Nov 30 UTC.
 
@@ -75,6 +77,13 @@ skips; Ubuntu also skips two Windows-only tests). First sandboxed suite had
 75 passes/one tasklist access denial; complete rerun with process inspection
 passed all 76. [Passing log](../evidence/weight-quantization-2026-11-29/tests.txt)
 and failed log are retained.
+
+CPU-only [CI run 46355494474](https://github.com/FrankieC323/real-time-llm/actions/runs/46355494474)
+at 6c0001e passed: Windows 76 tests/4 GPU skips in 19.136s; Ubuntu 76 tests/
+6 skips (GPU + Windows) in 6.863s. Both CLI smoke benchmarks passed. Archived
+hashes and saved-output relative-error calculations were independently checked.
+Test log path prefixes are normalized with original/normalized SHA manifests;
+unmodified originals remain local. These final handoff additions change docs only.
 
 Evidence directory: `docs/evidence/weight-quantization-2026-11-29/`: three raw
 job exports with SHA manifests, exact activation/output/float64-reference NPYs,

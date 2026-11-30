@@ -1,4 +1,4 @@
-﻿# Research activity — November 29, 2026 (America/New_York)
+# Research activity — November 29, 2026 (America/New_York)
 
 Issue #10 completed as a controlled local weight-quantization experiment;
 Issue #9 deferred. INT8 validated before INT4. Final FP16/INT8/INT4 GPU medians
@@ -14,3 +14,5 @@ and [measured table](../evidence/weight-quantization-2026-11-29/summary.md).
 
 Next variable recommended: INT8 dequantization placement; not implemented.
 No full-model, Jetson, historical six-hour or paid-service claim.
+
+Review: [draft PR #11](https://github.com/FrankieC323/real-time-llm/pull/11).
